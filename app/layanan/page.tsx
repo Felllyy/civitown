@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { connection } from "next/server";
 import { ChevronRight, Map } from "lucide-react";
 import Directory from "@/components/services/Directory";
 import styles from "@/components/services/services.module.css";
@@ -10,8 +9,16 @@ export const metadata: Metadata = {
   description: "Temukan panduan NIB, pendampingan UMKM, SPP-IRT, sertifikasi halal, dan rujukan resmi untuk usaha Anda.",
 };
 
-export default async function DirectoryPage() {
-  await connection();
+type Search = Record<string, string | string[] | undefined>;
+
+export default async function DirectoryPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const query = await searchParams;
+  const initial = new URLSearchParams();
+  for (const key of ["q", "instansi", "kategori"]) {
+    const entry = query[key];
+    const value = Array.isArray(entry) ? entry[0] : entry;
+    if (value) initial.set(key, value);
+  }
 
   return (
     <main className={styles.page} id="main-content">
@@ -25,7 +32,7 @@ export default async function DirectoryPage() {
         </div>
         <Link href="/" className={styles.mapLink}><Map size={17} aria-hidden="true" />Lihat peta desa</Link>
       </header>
-      <Directory />
+      <Directory initialSearch={initial.toString()} />
     </main>
   );
 }

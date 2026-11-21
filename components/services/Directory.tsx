@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSyncExternalStore } from "react";
 import { ArrowRight, ArrowUpRight, ChevronDown, ExternalLink, MapPin, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { agencies, categories, services } from "@/data/catalog";
 import { serviceIcons } from "./service-icons";
@@ -26,8 +26,22 @@ function filteredServices({ q, kategori, instansi }: DirectoryFilters) {
   });
 }
 
-export default function Directory() {
-  const params = useSearchParams();
+function subscribeToSearch(refresh: () => void) {
+  window.addEventListener("popstate", refresh);
+  window.addEventListener("civitown-directory-search", refresh);
+  return () => {
+    window.removeEventListener("popstate", refresh);
+    window.removeEventListener("civitown-directory-search", refresh);
+  };
+}
+
+function currentSearch() {
+  return window.location.search.slice(1);
+}
+
+export default function Directory({ initialSearch }: { initialSearch: string }) {
+  const search = useSyncExternalStore(subscribeToSearch, currentSearch, () => initialSearch);
+  const params = new URLSearchParams(search);
   const agency = params.get("instansi") || "";
   const filters = {
     q: params.get("q") || "",
@@ -44,6 +58,7 @@ export default function Directory() {
       else url.searchParams.delete(param);
     }
     window.history.replaceState(null, "", url);
+    window.dispatchEvent(new Event("civitown-directory-search"));
   }
 
   return (
