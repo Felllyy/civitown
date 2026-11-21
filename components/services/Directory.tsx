@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ArrowRight, ArrowUpRight, ChevronDown, ExternalLink, MapPin, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { agencies, categories, services } from "@/data/catalog";
 import { serviceIcons } from "./service-icons";
 import styles from "./services.module.css";
 
-export interface DirectoryFilters {
+interface DirectoryFilters {
   q: string;
   kategori: string;
   instansi: string;
@@ -26,22 +26,18 @@ function filteredServices({ q, kategori, instansi }: DirectoryFilters) {
   });
 }
 
-export default function Directory({ initial }: { initial: DirectoryFilters }) {
-  const [filters, setFilters] = useState(initial);
+export default function Directory() {
+  const params = useSearchParams();
+  const agency = params.get("instansi") || "";
+  const filters = {
+    q: params.get("q") || "",
+    kategori: categories.find((category) => category === params.get("kategori")) || "",
+    instansi: Object.hasOwn(agencies, agency) ? agency : "",
+  };
   const results = filteredServices(filters);
   const active = Boolean(filters.q || filters.kategori || filters.instansi);
 
-  useEffect(() => {
-    const readUrl = () => {
-      const params = new URLSearchParams(window.location.search);
-      setFilters({ q: params.get("q") || "", kategori: params.get("kategori") || "", instansi: params.get("instansi") || "" });
-    };
-    window.addEventListener("popstate", readUrl);
-    return () => window.removeEventListener("popstate", readUrl);
-  }, []);
-
   function update(next: DirectoryFilters) {
-    setFilters(next);
     const url = new URL(window.location.href);
     for (const [param, value] of Object.entries(next)) {
       if (value) url.searchParams.set(param, value);
@@ -56,7 +52,7 @@ export default function Directory({ initial }: { initial: DirectoryFilters }) {
         <div className={styles.searchRow}>
           <label className={styles.searchBox}>
             <Search size={21} aria-hidden="true" />
-            <input type="search" name="q" aria-label="Cari layanan" placeholder="Cari layanan, misalnya NIB atau sertifikasi halal" autoComplete="off" value={filters.q} onChange={(event) => update({ ...filters, q: event.target.value })} />
+            <input type="search" name="q" aria-label="Cari layanan" placeholder="Cari NIB, halal, atau layanan lain" autoComplete="off" value={filters.q} onChange={(event) => update({ ...filters, q: event.target.value })} />
           </label>
           <label className={styles.selectBox}>
             <SlidersHorizontal size={16} aria-hidden="true" />
