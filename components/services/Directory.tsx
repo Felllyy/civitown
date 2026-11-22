@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type FormEvent } from "react";
 import { ArrowRight, ArrowUpRight, ChevronDown, ExternalLink, MapPin, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { agencies, categories, services } from "@/data/catalog";
 import { serviceIcons } from "./service-icons";
@@ -61,6 +61,11 @@ export default function Directory({ initialSearch }: { initialSearch: string }) 
     window.dispatchEvent(new Event("civitown-directory-search"));
   }
 
+  function resetFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    update(blank);
+  }
+
   return (
     <>
       <form action="/layanan" method="get" role="search" aria-label="Pencarian direktori" className={styles.searchTools} onSubmit={(event) => event.preventDefault()}>
@@ -91,7 +96,7 @@ export default function Directory({ initialSearch }: { initialSearch: string }) 
       </form>
       <div className={styles.resultHeading}>
         <p role="status" aria-live="polite"><strong>{results.length}</strong> layanan ditemukan</p>
-        {active && <button type="button" onClick={() => update(blank)}><X size={14} aria-hidden="true" />Hapus filter</button>}
+        {active && <form method="get" action="/layanan" onSubmit={resetFilters}><button type="submit"><X size={14} aria-hidden="true" />Hapus filter</button></form>}
       </div>
       {results.length ? (
         <ul className={styles.cards}>
@@ -127,7 +132,7 @@ export default function Directory({ initialSearch }: { initialSearch: string }) 
           <SearchX size={32} strokeWidth={1.3} aria-hidden="true" />
           <h2>Layanan belum ditemukan</h2>
           <p>Coba kata kunci yang lebih singkat atau hapus filter untuk melihat semua layanan.</p>
-          <button type="button" className={styles.primary} onClick={() => update(blank)}>Lihat semua layanan <ArrowUpRight size={16} aria-hidden="true" /></button>
+          <form method="get" action="/layanan" onSubmit={resetFilters}><button type="submit" className={styles.primary}>Lihat semua layanan <ArrowUpRight size={16} aria-hidden="true" /></button></form>
         </div>
       )}
     </>

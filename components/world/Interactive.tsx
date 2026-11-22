@@ -1,0 +1,261 @@
+"use client";
+
+import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import {
+  ACESFilmicToneMapping, Color, DoubleSide, Group, MathUtils, Mesh, MeshStandardMaterial,
+  OrthographicCamera, PCFShadowMap, Vector3, type Object3D, type Material, type BufferGeometry,
+} from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { locationIds, locations, type Pins, type VillageProps } from "./locations";
+import { animateVillage } from "./movement";
+import type { BuildingId } from "@/data/catalog";
+
+interface Props extends VillageProps {
+  pins: RefObject<Pins>;
+  onPaint: () => void;
+  onFailure: () => void;
+}
+
+const focusPoint = new Vector3(0, .9, 0);
+const anchors = locationIds.map(id => new Vector3(locations[id].x, locations[id].height, locations[id].z));
+function objectSite(object: Object3D): BuildingId | undefined {
+  let ancestor: Object3D | null = object;
+  while (ancestor) {
+    if (Object.hasOwn(locations, ancestor.name)) return ancestor.name as BuildingId;
+    ancestor = ancestor.parent;
+  }
+}
+
+function disposeScene(scene: Group) {
+  const materials = new Set<Material>(), geometries = new Set<BufferGeometry>();
+  scene.traverse(node => {
+    if (!(node instanceof Mesh)) return;
+    geometries.add(node.geometry);
+    for (const mat of [node.material].flat()) materials.add(mat);
+  });
+  for (const geo of geometries) geo.dispose();
+  for (const mat of materials) mat.dispose();
+}
+
+function Scene({ selected, onSelect, command, pins, onPaint, onFailure }: Props) {
+  const getRenderer = useThree(state => state.get);
+  const size = useThree(state => state.size);
+  const invalidate = useThree(state => state.invalidate);
+  const [scene, setScene] = useState<Group | null>(null);
+  const controls = useRef<OrbitControls | null>(null);
+  const target = useRef(new Vector3());
+  const destination = useRef(new Vector3());
+  const destinationZoom = useRef(1);
+  const inFlight = useRef(false), painted = useRef(false), reduced = useRef(false);
+  const priority = useRef<BuildingId | undefined>(undefined);
+  const animated = useRef<Object3D[]>([]);
+  const time = useRef(0);
+  const hoverColors = useRef<Partial<Record<BuildingId,MeshStandardMaterial>>>({});
+  const pointerOn = useRef<BuildingId | undefined>(undefined);
+  const projected = useMemo(() => new Vector3(), []);
+  const projectionDirty = useRef(true);
+  const compassHost = useRef<HTMLElement | null>(null);
+  const compact = size.width / size.height <= 1.5;
+  const viewVector = useMemo(() => compact ? new Vector3(24,26,23) : new Vector3(12,23,31), [compact]);
+  const overviewWidth = Math.max(compact ? 40.6 : 41.9, (compact ? 34.32 : 21.765) * size.width / size.height);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let loaded: Group | undefined;
+    async function load() {
+      const response = await fetch("/world/village.glb", { signal: controller.signal });
+      if (!response.ok) throw new Error("Model desa tidak tersedia");
+      const asset = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await response.arrayBuffer(), "/world/");
+      const model = asset.scene;
+      if (controller.signal.aborted) { disposeScene(model); return; }
+      const moving: Object3D[] = [];
+      const colors: Partial<Record<BuildingId,MeshStandardMaterial>> = {};
+      model.traverse(node => {
+        if (/^(Vehicle|Citizen|Reeds)\d\d$/.test(node.name)) moving.push(node);
+        if (!(node instanceof Mesh)) return;
+        const id = objectSite(node);
+        node.castShadow = !/^(Vehicle|Citizen|Reeds)/.test(node.parent?.name || node.name);
+        node.receiveShadow = true;
+        if (!id) {
+          node.raycast = () => {};
+          return;
+        }
+        if (!colors[id]) {
+          const material = (node.material as MeshStandardMaterial).clone();
+          material.emissive.set("#c9984d");
+          material.emissiveIntensity = 0;
+          colors[id] = material;
+        }
+        node.material = colors[id];
+      });
+      hoverColors.current = colors;
+      animated.current = moving;
+      getRenderer().gl.shadowMap.needsUpdate = true;
+      loaded = model; setScene(model); invalidate();
+    }
+    load().catch(() => { if (!controller.signal.aborted) onFailure(); });
+    return () => { controller.abort(); if (loaded) disposeScene(loaded); };
+  }, [getRenderer, invalidate, onFailure]);
+
+  useLayoutEffect(() => {
+    const {camera, gl} = getRenderer();
+    const orbit = new OrbitControls(camera, gl.domElement);
+    compassHost.current = gl.domElement.closest(".world-frame");
+    orbit.enableDamping = true; orbit.dampingFactor = .11; orbit.rotateSpeed = .5;
+    orbit.zoomSpeed = .78; orbit.panSpeed = .71;
+    orbit.minPolarAngle = Math.PI * .17; orbit.maxPolarAngle = Math.PI * .39;
+    orbit.minZoom = .79; orbit.maxZoom = 2.85;
+    orbit.maxTargetRadius = 16; orbit.cursor.copy(focusPoint);
+    orbit.screenSpacePanning = false;
+    orbit.addEventListener("start", () => { inFlight.current = false; });
+    orbit.addEventListener("change", () => { projectionDirty.current = true; invalidate(); });
+    controls.current = orbit;
+    return () => {
+      orbit.dispose();
+      controls.current = null;
+      compassHost.current?.style.removeProperty("--compass-angle");
+      compassHost.current = null;
+    };
+  }, [getRenderer, invalidate]);
+
+  useLayoutEffect(() => {
+    const orbit = controls.current;
+    if (!orbit) return;
+    const camera = getRenderer().camera as OrthographicCamera;
+    projectionDirty.current = true;
+    const half = overviewWidth / 2;
+    camera.left = -half; camera.right = half;
+    camera.top = half * size.height / size.width; camera.bottom = -camera.top;
+    camera.near = .1; camera.far = 180; camera.updateProjectionMatrix();
+    const focus = selected && Object.hasOwn(locations, selected) ? locations[selected as BuildingId] : null;
+    target.current.copy(focus ? new Vector3(focus.x, 1.75, focus.z) : focusPoint);
+    destination.current.copy(target.current).add(viewVector);
+    destinationZoom.current = focus ? (compact ? 1.98 : 1.73) : 1;
+    priority.current = focus ? selected as BuildingId : undefined;
+    if (!painted.current || reduced.current) {
+      orbit.target.copy(target.current); camera.position.copy(destination.current);
+      camera.zoom = destinationZoom.current; camera.updateProjectionMatrix();
+      orbit.update();
+    }
+    inFlight.current = true; invalidate();
+  }, [getRenderer, compact, invalidate, overviewWidth, selected, size.height, size.width, viewVector]);
+
+  useEffect(() => {
+    const orbit = controls.current;
+    if (!command || !orbit) return;
+    const camera = getRenderer().camera as OrthographicCamera;
+    if (command.kind === "reset") {
+      target.current.copy(focusPoint); destination.current.copy(focusPoint).add(viewVector);
+      destinationZoom.current = 1;
+    } else {
+      target.current.copy(orbit.target); destination.current.copy(camera.position);
+      const factor = command.kind === "in" ? 1.28 : 1/1.28;
+      destinationZoom.current = MathUtils.clamp((inFlight.current ? destinationZoom.current : camera.zoom) * factor, orbit.minZoom, orbit.maxZoom);
+    }
+    inFlight.current = true; invalidate();
+  }, [getRenderer, command, invalidate, viewVector]);
+
+  useEffect(() => {
+    const el = getRenderer().gl.domElement;
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let visible = true, timer: ReturnType<typeof setInterval> | undefined;
+    const update = () => {
+      reduced.current = media.matches;
+      if (timer !== undefined) clearInterval(timer);
+      timer = undefined;
+      if (visible && !document.hidden && !media.matches) timer = setInterval(invalidate, compact ? 1000/24 : 1000/30);
+      invalidate();
+    };
+    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); });
+    observer.observe(el); update();
+    const lost = (event: Event) => { event.preventDefault(); onFailure(); };
+    media.addEventListener("change", update); document.addEventListener("visibilitychange", update);
+    el.addEventListener("webglcontextlost", lost);
+    return () => {
+      observer.disconnect(); clearInterval(timer);
+      media.removeEventListener("change", update); document.removeEventListener("visibilitychange", update);
+      el.removeEventListener("webglcontextlost", lost); el.style.cursor = "";
+    };
+  }, [compact, getRenderer, invalidate, onFailure]);
+
+  useFrame(({camera: frameCamera, gl}, delta) => {
+    const camera = frameCamera as OrthographicCamera;
+    const orbit = controls.current;
+    if (!orbit) return;
+    const dt = Math.min(delta, .06);
+    if (inFlight.current) {
+      projectionDirty.current = true;
+      const mix = reduced.current ? 1 : 1 - Math.exp(-6.9 * dt);
+      orbit.target.lerp(target.current, mix); camera.position.lerp(destination.current, mix);
+      camera.zoom = MathUtils.lerp(camera.zoom, destinationZoom.current, mix); camera.updateProjectionMatrix();
+      if (camera.position.distanceToSquared(destination.current) < .00002 && Math.abs(camera.zoom-destinationZoom.current) < .001) {
+        inFlight.current = false;
+        gl.domElement.dataset.focused = priority.current ?? "desa";
+      } else invalidate();
+    }
+    orbit.update(dt); camera.updateMatrixWorld();
+    if (!scene) return;
+    if (!reduced.current) time.current += dt;
+    if (!reduced.current || !painted.current) animateVillage(animated.current, time.current);
+    for (let index=0; index < locationIds.length; index++) {
+      const id = locationIds[index], pin = pins.current[id];
+      if (!pin) continue;
+      if (projectionDirty.current) {
+      projected.copy(anchors[index]).project(camera);
+      const x = (.5 + projected.x*.5) * size.width, y = (.5 - projected.y*.5) * size.height;
+      pin.style.setProperty("--live-x", x.toFixed(1) + "px");
+      pin.style.setProperty("--live-y", y.toFixed(1) + "px");
+      pin.setAttribute("data-visible", String(x > 16 && x < size.width - 16 && y > 26 && y < size.height - 10));
+      }
+      const material = hoverColors.current[id];
+      if (material) material.emissiveIntensity = id === pointerOn.current ? .15 : id === selected ? .065 : 0;
+    }
+    if (projectionDirty.current) {
+      // Project geographic north (-Z) onto the camera's right and up axes.
+      const basis = camera.matrixWorld.elements;
+      const bearing = Math.atan2(-basis[2], -basis[6]);
+      compassHost.current?.style.setProperty("--compass-angle", bearing.toFixed(4) + "rad");
+      projectionDirty.current = false;
+    }
+    if (!painted.current) { painted.current = true; onPaint(); }
+  });
+
+  function pointerMove(event: ThreeEvent<PointerEvent>) {
+    const id = objectSite(event.object);
+    event.stopPropagation();
+    pointerOn.current = id; getRenderer().gl.domElement.style.cursor = id ? "pointer" : "grab";
+    invalidate();
+  }
+
+  return <>
+    <hemisphereLight color="#fff4d7" groundColor="#b2c4b7" intensity={1.54}/>
+    <directionalLight position={[-14,27,-10]} intensity={2.7} color="#fff0d1" castShadow
+      shadow-mapSize-width={compact ? 1024 : 2048} shadow-mapSize-height={compact ? 1024 : 2048}
+      shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={21} shadow-camera-bottom={-21}
+      shadow-intensity={.84} shadow-radius={2.2} shadow-camera-near={.1} shadow-camera-far={70} shadow-bias={-.00018} shadow-normalBias={.022}/>
+    <mesh rotation={[-Math.PI/2,0,0]} position={[0,-.937,0]} receiveShadow>
+      <planeGeometry args={[130,130]}/><shadowMaterial color="#4b5d4a" transparent opacity={.21} depthWrite={false} side={DoubleSide}/>
+    </mesh>
+    {scene && <primitive object={scene} onClick={(event: ThreeEvent<MouseEvent>) => {
+      const id = objectSite(event.object);
+      if (id && event.delta < 5) { event.stopPropagation(); onSelect(id); }
+    }} onPointerMove={pointerMove} onPointerOut={() => { pointerOn.current = undefined; getRenderer().gl.domElement.style.cursor = "grab"; invalidate(); }}/>}
+  </>;
+}
+
+export default function Interactive(props: Props) {
+  return <Canvas orthographic frameloop="demand" dpr={[1,1.65]}
+    camera={{ position: [12,23.9,31], near:.1, far:180 }}
+    gl={{ alpha:true, antialias:true, powerPreference:"high-performance", preserveDrawingBuffer:false }}
+    shadows={{ type:PCFShadowMap, autoUpdate:false, needsUpdate:true }}
+    onCreated={({gl}) => {
+      gl.setClearColor(new Color("#e6efe3"),0);
+      gl.toneMapping=ACESFilmicToneMapping; gl.toneMappingExposure=1.05;
+      gl.domElement.style.cursor="grab";
+      gl.domElement.setAttribute("aria-label","Desa tiga dimensi, pilih lokasi melalui tombol pada peta");
+    }}
+  ><Scene {...props}/></Canvas>;
+}

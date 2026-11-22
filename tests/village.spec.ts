@@ -1,0 +1,112 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const buildings = {
+  perizinan: "Pusat Perizinan",
+  umkm: "Sentra UMKM",
+  pangan: "Layanan Pangan",
+  halal: "Paviliun Halal",
+  informasi: "Balai Informasi",
+};
+
+async function blockGraphics(page: Page) {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: unknown) {
+      if (type.includes("webgl")) return null;
+      return Reflect.apply(original, this, [type, options]);
+    } as typeof original;
+  });
+}
+
+test("five labelled camera targets connect to their own service guides", async ({ page }) => {
+  const failures: string[] = [];
+  page.on("pageerror", error => failures.push(error.message));
+  page.on("console", message => { if (message.type() === "error") failures.push(message.text()); });
+  await page.goto("/");
+  const scene = page.locator("[data-scene-state]");
+  await expect(scene).toHaveAttribute("data-scene-state", "3d", {timeout:25_000});
+  for (const [id, name] of Object.entries(buildings)) {
+    const pin = page.locator('[data-building="'+id+'"]');
+    const initial = await pin.boundingBox();
+    await pin.click();
+    await expect(page).toHaveURL(new RegExp("lokasi="+id));
+    await expect(page.getByRole("heading", {name, exact:true})).toBeVisible();
+    await expect(pin).toHaveAttribute("aria-pressed","true");
+    await expect.poll(async()=>{
+      const box = await pin.boundingBox();
+      return box && initial ? Math.hypot(box.x-initial.x, box.y-initial.y) : 0;
+    }).toBeGreaterThan(3);
+    await expect(page.getByRole("link",{name:"Buka panduan",exact:true})).toHaveAttribute("href","/layanan/"+id);
+    await expect(page.getByRole("link",{name:"Portal resmi",exact:true})).toHaveAttribute("href",/^https:\/\//);
+    await page.getByRole("button",{name:"Kembali ke desa"}).click();
+    await expect(pin).toHaveAttribute("aria-pressed","false");
+  }
+  await page.getByRole("button",{name:"Layar penuh desa"}).click();
+  await expect(page.getByRole("button",{name:"Tutup layar penuh"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button",{name:"Layar penuh desa"})).toHaveAttribute("aria-pressed","false");
+  expect(failures).toEqual([]);
+});
+
+test("illustrated map, deep links, zoom-free navigation and search", async ({page})=>{
+  await blockGraphics(page);
+  await page.goto("/");
+  await expect(page.locator("[data-scene-state]")).toHaveAttribute("data-scene-state","2d");
+  await page.getByRole("button",{name:"Mulai jelajah"}).click();
+  await page.locator(".location-choice").filter({hasText:"Paviliun Halal"}).click();
+  await page.getByRole("link",{name:"Buka panduan",exact:true}).click();
+  await expect(page).toHaveURL(/\/layanan\/halal$/);
+  await page.getByRole("button",{name:"Cari layanan",exact:true}).click();
+  const search=page.getByRole("dialog");
+  await search.getByRole("textbox").fill("NIB");
+  await search.getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/layanan\/perizinan$/);
+  await page.goto("/?lokasi=pangan");
+  await expect(page.getByRole("heading",{name:"Layanan Pangan",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Tutup informasi bangunan"}).click();
+  await expect(page).not.toHaveURL(/lokasi=/);
+});
+
+test("directory keeps text, filters and history in sync", async ({page})=>{
+  await page.goto("/layanan");
+  const search = page.getByRole("searchbox",{name:"Cari layanan"});
+  await search.pressSequentially("sertifikasi halal",{delay:0});
+  await expect(search).toHaveValue("sertifikasi halal");
+  await expect(page.locator("[data-service]")).toHaveCount(1);
+  await page.getByRole("link",{name:/Buka panduan/}).click();
+  await expect(page).toHaveURL(/\/layanan\/halal$/);
+  await page.goBack();
+  await expect(search).toHaveValue("sertifikasi halal");
+  await page.getByRole("button",{name:"Hapus filter"}).click();
+  await expect(page.locator("[data-service]")).toHaveCount(5);
+  await page.getByRole("combobox",{name:"Filter instansi"}).selectOption("dpmptsp");
+  await expect(page.locator("[data-service]")).toHaveCount(1);
+  await expect(page.locator("[data-service]")).toHaveAttribute("data-service","perizinan");
+});
+
+test("mobile building sheet, mobile menu and guest account access", async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await blockGraphics(page);
+  await page.goto("/");
+  await page.locator('[data-building="umkm"]').click();
+  await expect(page.locator(".building-panel")).toBeInViewport();
+  await page.getByRole("button",{name:"Tutup informasi bangunan"}).click();
+  await page.getByRole("button",{name:"Buka menu"}).click();
+  await page.getByRole("navigation",{name:"Navigasi seluler"}).getByRole("link",{name:"Pendampingan"}).click();
+  await expect(page.getByRole("heading",{name:"Ruang pendampingan"})).toBeVisible();
+  await page.goto("/akun");
+  await expect(page.locator('input[type=password]')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test("the directory is searchable with JavaScript disabled", async ({browser,baseURL})=>{
+  const context=await browser.newContext({javaScriptEnabled:false,baseURL});
+  const page=await context.newPage();
+  await page.goto("/layanan");
+  await page.getByRole("searchbox",{name:"Cari layanan"}).fill("SPP-IRT");
+  await page.getByRole("button",{name:"Tampilkan hasil"}).click();
+  await expect(page.locator("[data-service]")).toHaveCount(1);
+  await page.getByRole("link",{name:/Buka panduan/}).click();
+  await expect(page).toHaveURL(/\/layanan\/pangan$/);
+  await context.close();
+});
