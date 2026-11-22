@@ -108,14 +108,27 @@ export default function Header() {
             id="mobile-menu"
             aria-label="Navigasi seluler"
           >
-            {navigation.map(({ href, text, icon: Icon }) => (
-              <Link href={href} key={href} onClick={() => setMenu(false)}>
-                <Icon size={17} />
-                {text}
-                <ArrowRight size={15} />
-              </Link>
-            ))}
-            <Link href="/akun" onClick={() => setMenu(false)}>
+            {navigation.map(({ href, text, icon: Icon }) => {
+              const active =
+                href === "/" ? pathname === "/" : pathname.startsWith(href);
+              return (
+                <Link
+                  href={href}
+                  key={href}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setMenu(false)}
+                >
+                  <Icon size={17} />
+                  {text}
+                  <ArrowRight size={15} />
+                </Link>
+              );
+            })}
+            <Link
+              href="/akun"
+              aria-current={pathname.startsWith("/akun") ? "page" : undefined}
+              onClick={() => setMenu(false)}
+            >
               <UserRound size={17} />
               Akun saya
               <ArrowRight size={15} />

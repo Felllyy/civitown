@@ -45,6 +45,37 @@ test("five labelled camera targets connect to their own service guides", async (
   await expect(page.getByRole("button",{name:"Tutup layar penuh"})).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button",{name:"Layar penuh desa"})).toHaveAttribute("aria-pressed","false");
+
+  // Verify zoom, north alignment, reset, atmosphere toggle, minimap sync, and tour controls.
+  const pinBeforeZoom = await page.locator('[data-building="umkm"]').boundingBox();
+  await page.getByRole("button", { name: "Perbesar desa" }).click();
+  await expect.poll(async () => {
+    const box = await page.locator('[data-building="umkm"]').boundingBox();
+    return box && pinBeforeZoom ? Math.hypot(box.x - pinBeforeZoom.x, box.y - pinBeforeZoom.y) : 0;
+  }).toBeGreaterThan(2);
+  await page.getByRole("button", { name: "Perkecil desa" }).click();
+  await page.getByRole("button", { name: "Luruskan arah utara" }).click();
+  await page.getByRole("button", { name: "Atur ulang kamera" }).click();
+
+  await page.getByRole("button", { name: "Ubah suasana ke senja" }).click();
+  await expect(page.locator("#desa")).toHaveAttribute("data-atmosphere", "senja");
+  await page.getByRole("button", { name: "Ubah suasana ke siang" }).click();
+  await expect(page.locator("#desa")).toHaveAttribute("data-atmosphere", "siang");
+
+  await page.getByRole("button", { name: "Denah desa" }).click();
+  await page.getByRole("button", { name: "Fokus ke Sentra UMKM" }).click();
+  await expect(page).toHaveURL(/lokasi=umkm/);
+  await expect(page.locator(".map-address")).toContainText("Sentra UMKM");
+  await page.getByRole("button", { name: "Denah desa" }).click();
+  await expect(page.getByRole("button", { name: "Fokus ke Sentra UMKM" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Tutup denah" }).click();
+  await page.getByRole("button", { name: "Lokasi berikutnya" }).click();
+  await expect(page).toHaveURL(/lokasi=pangan/);
+  await page.getByRole("button", { name: "Lokasi sebelumnya" }).click();
+  await expect(page).toHaveURL(/lokasi=umkm/);
+  await page.getByRole("button", { name: "Atur ulang kamera" }).click();
+  await expect(page).not.toHaveURL(/lokasi=/);
+
   expect(failures).toEqual([]);
 });
 
@@ -96,6 +127,9 @@ test("mobile building sheet, mobile menu and guest account access", async ({page
   await expect(page.getByRole("heading",{name:"Ruang pendampingan"})).toBeVisible();
   await page.goto("/akun");
   await expect(page.locator('input[type=password]')).toBeVisible();
+  const headingBox = await page.getByRole("heading", { name: "Pendampingan untuk usaha Anda." }).boundingBox();
+  const ticketBox = await page.locator("aside > div[aria-hidden]").boundingBox();
+  expect(headingBox && ticketBox && headingBox.x + headingBox.width <= ticketBox.x + 12).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 

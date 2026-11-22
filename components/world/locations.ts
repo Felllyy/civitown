@@ -1,5 +1,7 @@
 import type { BuildingId } from "@/data/catalog";
 
+export type Atmosphere = "siang" | "senja";
+
 export const locations = {
   perizinan: { x: -10, z: -3.65, height: 4.3, number: "01", ink: "#36645b" },
   umkm: { x: -9.95, z: 3.9, height: 3.65, number: "02", ink: "#a75e3f" },
@@ -13,7 +15,8 @@ export const locationIds = Object.keys(locations) as BuildingId[];
 export interface VillageProps {
   selected: string | null;
   onSelect: (id: string) => void;
-  command: { kind: "in" | "out" | "reset"; seq: number } | null;
+  command: { kind: "in" | "out" | "reset" | "north"; seq: number } | null;
+  atmosphere?: Atmosphere;
   onReady?: (mode?: "3d" | "2d") => void;
 }
 

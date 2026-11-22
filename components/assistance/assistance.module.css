@@ -152,10 +152,10 @@
   .intro { padding: 27px 0 23px; }
   .layout,.detailLayout,.authLayout { grid-template-columns: 1fr; }
   .authLayout { margin-top: 23px; }
-  .authArt { min-height: 135px; padding: 18px 110px 18px 19px; }
-  .authDescription h2 { font-size: 1.4rem; max-width: 230px; margin-top: 12px; }
+  .authArt { min-height: 142px; padding: 18px 144px 18px 19px; }
+  .authDescription h2 { font-size: 1.38rem; line-height: 1.12; max-width: 215px; margin-top: 12px; }
   .authDescription p { display: none; }
-  .tickets { width: 200px; transform: scale(.62); transform-origin: right center; position: absolute; top: -4px; right: 8px; margin: 0; }
+  .tickets { width: 200px; transform: scale(.54); transform-origin: right center; position: absolute; top: -8px; right: 10px; margin: 0; pointer-events: none; }
   .authForm { padding: 26px 13px 18px; }
   .steps { padding: 20px; }
   .roomNav a:last-child { margin-left: 0; }
