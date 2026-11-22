@@ -24,9 +24,10 @@ export const sessionMaxAge = sessionLifetime;
 
 function database() {
   if (connection) return connection;
-  const location = resolve(process.env.CIVITOWN_DB_PATH || ".civitown/assistance.sqlite");
+  // The operator mounts this database at runtime, outside the build output.
+  const location = resolve(/* turbopackIgnore: true */ process.env.CIVITOWN_DB_PATH || ".civitown/assistance.sqlite");
   mkdirSync(dirname(location), { recursive: true, mode: 0o700 });
-  closeSync(openSync(location, "a", 0o600));
+  closeSync(openSync(/* turbopackIgnore: true */ location, "a", 0o600));
   const db = new DatabaseSync(location);
   try {
     db.exec(`
