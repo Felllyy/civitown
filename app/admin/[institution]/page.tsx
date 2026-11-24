@@ -12,6 +12,9 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
+import { unifiedLogoutAction } from "@/lib/auth/actions";
+import { getCurrentAuth, resolveInstitutionActor } from "@/lib/auth/session";
+import { homePathForAuth, roleBadgeLabel } from "@/lib/auth/types";
 import { adminLogoutAction } from "@/lib/platform/actions";
 import {
   applicationStatusLabels,
@@ -19,7 +22,6 @@ import {
   isInstitutionId,
   riskLevelLabels,
 } from "@/lib/platform/institutions";
-import { currentInstitutionAdmin } from "@/lib/platform/session";
 import { ensureLocalPlatformSeed, getInstitutionDashboardData } from "@/lib/platform/store";
 import { ApplicationStatusBadge, formatDateTime } from "@/components/platform/SharedUI";
 import styles from "@/components/platform/platform.module.css";
@@ -43,40 +45,49 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function InstitutionDashboardPage({ params, searchParams }: Props) {
   await ensureLocalPlatformSeed();
-  const [{ institution }, query, anyAdmin] = await Promise.all([
+  const [{ institution }, query, auth] = await Promise.all([
     params,
     searchParams,
-    currentInstitutionAdmin(),
+    getCurrentAuth(),
   ]);
   if (!isInstitutionId(institution)) notFound();
 
   const inst = institutions[institution];
 
-  if (!anyAdmin) {
+  if (!auth) {
     redirect(`/admin/${institution}/login`);
   }
 
-  // Strict RBAC boundary: block cross-institution access explicitly
-  if (anyAdmin.institutionId !== institution) {
-    const ownInst = institutions[anyAdmin.institutionId];
+  const actor = resolveInstitutionActor(auth, institution);
+
+  // Strict RBAC + IBAC boundary: block cross-institution admins & citizen accounts explicitly
+  if (!actor) {
+    const ownInst = auth.institutionId ? institutions[auth.institutionId] : null;
     return (
       <main className={styles.page}>
         <section className={styles.card} style={{ maxWidth: 640, margin: "40px auto", textAlign: "center" }}>
           <ShieldAlert size={42} color="#9c3824" style={{ margin: "0 auto 12px" }} />
-          <h1 style={{ fontFamily: "var(--font-display, Georgia, serif)", fontSize: 38, color: "#183e31", fontWeight: 400 }}>
+          <h1
+            style={{
+              fontFamily: "var(--font-display, Georgia, serif)",
+              fontSize: 38,
+              color: "#183e31",
+              fontWeight: 400,
+            }}
+          >
             Akses Instansi Ditolak
           </h1>
           <p className={styles.lead} style={{ marginTop: 10 }}>
-            Anda masuk sebagai administrator <strong>{ownInst.shortName}</strong> (@{anyAdmin.username}).
-            Berdasarkan kontrol akses berbasis kewenangan (RBAC), Anda tidak dapat mengakses dasbor internal{" "}
-            <strong>{inst.shortName}</strong>.
+            Anda masuk sebagai <strong>{ownInst ? `administrator ${ownInst.shortName}` : roleBadgeLabel(auth)}</strong>{" "}
+            (@{auth.username}). Berdasarkan kontrol akses berbasis kewenangan (RBAC), Anda tidak dapat
+            mengakses dasbor internal <strong>{inst.shortName}</strong>.
           </p>
           <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap", marginTop: 18 }}>
-            <Link href={`/admin/${ownInst.id}`} className={styles.primary}>
-              Kembali ke Dasbor {ownInst.shortName}
+            <Link href={homePathForAuth(auth)} className={styles.primary}>
+              {ownInst ? `Kembali ke Dasbor ${ownInst.shortName}` : "Kembali ke Workspace Anda"}
             </Link>
             <form action={adminLogoutAction}>
-              <input type="hidden" name="institutionId" value={institution} />
+              <input type="hidden" name="switchInstitutionId" value={institution} />
               <button type="submit" className={styles.secondary}>
                 Keluar & Login sebagai {inst.shortName}
               </button>
@@ -94,7 +105,11 @@ export default async function InstitutionDashboardPage({ params, searchParams }:
       <nav aria-label="Jejak navigasi" className={styles.crumb}>
         <Link href="/">Desa</Link>
         <ChevronRight size={13} aria-hidden="true" />
-        <Link href="/admin">Portal Instansi</Link>
+        {actor.isSuperAdmin ? (
+          <Link href="/admin/super">Super Admin</Link>
+        ) : (
+          <Link href="/admin">Portal Instansi</Link>
+        )}
         <ChevronRight size={13} aria-hidden="true" />
         <span aria-current="page">{inst.shortName}</span>
       </nav>
@@ -102,17 +117,19 @@ export default async function InstitutionDashboardPage({ params, searchParams }:
       <header className={styles.hero}>
         <div>
           <span className={styles.eyebrow}>
-            <ShieldCheck size={14} /> {inst.code} · {anyAdmin.name} ({anyAdmin.title})
+            <ShieldCheck size={14} />{" "}
+            {actor.isSuperAdmin
+              ? `MODE SUPER ADMIN · ${inst.code}`
+              : `${inst.code} · ${actor.admin.name} (${actor.admin.title})`}
           </span>
           <h1>Dasbor {inst.shortName}.</h1>
           <p>{inst.name} — Verifikasi berkas, tindak lanjut lintas instansi, dan penerbitan dokumen resmi.</p>
         </div>
         <div className={styles.heroActions}>
           <Link href={`/?lokasi=${inst.buildingId}`} className={styles.secondary}>
-            <MapPin size={15} /> Lihat di Peta 3D
+            <MapPin size={15} /> Jelajahi Desa 3D
           </Link>
-          <form action={adminLogoutAction}>
-            <input type="hidden" name="institutionId" value={institution} />
+          <form action={unifiedLogoutAction}>
             <button type="submit" className={styles.secondary}>
               <LogOut size={15} /> Keluar
             </button>
@@ -120,7 +137,6 @@ export default async function InstitutionDashboardPage({ params, searchParams }:
         </div>
       </header>
 
-      {/* Admin Overview Stats */}
       <section className={styles.statsGrid} aria-label="Statistik permohonan instansi">
         <div className={styles.statCard}>
           <small>Total Permohonan</small>
@@ -145,10 +161,11 @@ export default async function InstitutionDashboardPage({ params, searchParams }:
       </section>
 
       <div className={styles.grid2}>
-        {/* Application Management Queue */}
         <section className={styles.card}>
           <div className={styles.cardHeader}>
-            <h2><ClipboardList size={19} /> Manajemen Permohonan ({data.applications.length})</h2>
+            <h2>
+              <ClipboardList size={19} /> Manajemen Permohonan ({data.applications.length})
+            </h2>
             <span style={{ fontSize: 12.5, color: "#52645a" }}>
               {data.stats.documentsToReview} berkas menunggu verifikasi
             </span>
@@ -212,7 +229,9 @@ export default async function InstitutionDashboardPage({ params, searchParams }:
                             {app.totalDocsCount} berkas ({app.pendingDocsCount} belum diverifikasi)
                           </div>
                         </td>
-                        <td><ApplicationStatusBadge status={app.status} /></td>
+                        <td>
+                          <ApplicationStatusBadge status={app.status} />
+                        </td>
                         <td>
                           <Link
                             href={`/admin/${institution}/permohonan/${app.id}`}
@@ -237,23 +256,42 @@ export default async function InstitutionDashboardPage({ params, searchParams }:
           )}
         </section>
 
-        {/* Institution Activity & Audit Trail */}
         <aside>
           <section className={styles.cardMuted}>
             <div className={styles.cardHeader}>
-              <h2><Landmark size={18} /> Profil Instansi</h2>
+              <h2>
+                <Landmark size={18} /> Profil Instansi
+              </h2>
             </div>
             <dl className={styles.metaList}>
-              <div><dt>Instansi</dt><dd>{inst.name}</dd></div>
-              <div><dt>Administrator Aktif</dt><dd>{anyAdmin.name} (@{anyAdmin.username})</dd></div>
-              <div><dt>Alamat & Kontak</dt><dd>{inst.address} · {inst.phone}</dd></div>
-              <div><dt>Jam Layanan</dt><dd>{inst.serviceHours}</dd></div>
+              <div>
+                <dt>Instansi</dt>
+                <dd>{inst.name}</dd>
+              </div>
+              <div>
+                <dt>Administrator Aktif</dt>
+                <dd>
+                  {actor.admin.name} (@{actor.admin.username})
+                </dd>
+              </div>
+              <div>
+                <dt>Alamat & Kontak</dt>
+                <dd>
+                  {inst.address} · {inst.phone}
+                </dd>
+              </div>
+              <div>
+                <dt>Jam Layanan</dt>
+                <dd>{inst.serviceHours}</dd>
+              </div>
             </dl>
           </section>
 
           <section className={styles.card}>
             <div className={styles.cardHeader}>
-              <h2><History size={18} /> Riwayat Aktivitas Instansi</h2>
+              <h2>
+                <History size={18} /> Riwayat Aktivitas Instansi
+              </h2>
             </div>
             {data.auditLogs.length ? (
               <div className={styles.notifList}>
@@ -270,7 +308,9 @@ export default async function InstitutionDashboardPage({ params, searchParams }:
                 ))}
               </div>
             ) : (
-              <p className={styles.lead} style={{ marginBottom: 0 }}>Belum ada catatan aktivitas.</p>
+              <p className={styles.lead} style={{ marginBottom: 0 }}>
+                Belum ada catatan aktivitas.
+              </p>
             )}
           </section>
         </aside>

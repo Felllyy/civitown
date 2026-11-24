@@ -19,6 +19,9 @@ export interface VillageProps {
   command: { kind: "in" | "out" | "reset" | "north"; seq: number } | null;
   atmosphere?: Atmosphere;
   stats?: Record<BuildingId, BuildingMapStat>;
+  authorizedBuildingId?: BuildingId | null;
+  isAdminScoped?: boolean;
+  isSuperAdmin?: boolean;
   onReady?: (mode?: "3d" | "2d") => void;
 }
 

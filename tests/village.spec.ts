@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 
 const buildings = {
   perizinan: "Pusat Perizinan",
@@ -18,33 +19,45 @@ async function blockGraphics(page: Page) {
   });
 }
 
+async function signInCitizen(page: Page) {
+  const username = "warga-" + randomUUID().slice(0, 8);
+  await page.goto("/masuk");
+  await page.getByRole("button", { name: "Daftar Baru" }).click();
+  await page.getByLabel("Nama Lengkap / Panggilan").fill("Warga Desa");
+  await page.getByLabel("Nama Pengguna").fill(username);
+  await page.getByLabel("Kata Sandi", { exact: true }).fill("PasswordDesa2026!");
+  await page.getByRole("button", { name: "Buat Akun & Masuk ke Desa" }).click();
+  await expect(page).toHaveURL(/\/$/);
+}
+
 test("five labelled camera targets connect to their own service guides", async ({ page }) => {
   const failures: string[] = [];
   page.on("pageerror", error => failures.push(error.message));
   page.on("console", message => { if (message.type() === "error") failures.push(message.text()); });
-  await page.goto("/");
+  await signInCitizen(page);
   const scene = page.locator("[data-scene-state]");
-  await expect(scene).toHaveAttribute("data-scene-state", "3d", {timeout:25_000});
+  await expect(scene).toHaveAttribute("data-scene-state", "3d", { timeout: 25_000 });
   for (const [id, name] of Object.entries(buildings)) {
-    const pin = page.locator('[data-building="'+id+'"]');
+    const pin = page.locator('[data-building="' + id + '"]');
+    await expect(pin).toHaveAttribute("data-locked", "false");
     const initial = await pin.boundingBox();
     await pin.click();
-    await expect(page).toHaveURL(new RegExp("lokasi="+id));
-    await expect(page.getByRole("heading", {name, exact:true})).toBeVisible();
-    await expect(pin).toHaveAttribute("aria-pressed","true");
-    await expect.poll(async()=>{
+    await expect(page).toHaveURL(new RegExp("lokasi=" + id));
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+    await expect(pin).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => {
       const box = await pin.boundingBox();
-      return box && initial ? Math.hypot(box.x-initial.x, box.y-initial.y) : 0;
+      return box && initial ? Math.hypot(box.x - initial.x, box.y - initial.y) : 0;
     }).toBeGreaterThan(3);
-    await expect(page.getByRole("link",{name:"Buka panduan",exact:true})).toHaveAttribute("href","/layanan/"+id);
-    await expect(page.getByRole("link",{name:"ADMIN LOGIN",exact:true})).toHaveAttribute("href",/^\/admin\/[a-z-]+\/login$/);
-    await page.getByRole("button",{name:"Kembali ke desa"}).click();
-    await expect(pin).toHaveAttribute("aria-pressed","false");
+    await expect(page.getByRole("link", { name: "Buka panduan", exact: true })).toHaveAttribute("href", "/layanan/" + id);
+    await expect(page.getByRole("link", { name: "ADMIN LOGIN", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Kembali ke desa" }).click();
+    await expect(pin).toHaveAttribute("aria-pressed", "false");
   }
-  await page.getByRole("button",{name:"Layar penuh desa"}).click();
-  await expect(page.getByRole("button",{name:"Tutup layar penuh"})).toBeVisible();
+  await page.getByRole("button", { name: "Layar penuh desa" }).click();
+  await expect(page.getByRole("button", { name: "Tutup layar penuh" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button",{name:"Layar penuh desa"})).toHaveAttribute("aria-pressed","false");
+  await expect(page.getByRole("button", { name: "Layar penuh desa" })).toHaveAttribute("aria-pressed", "false");
 
   // Verify zoom, north alignment, reset, atmosphere toggle, minimap sync, and tour controls.
   const pinBeforeZoom = await page.locator('[data-building="umkm"]').boundingBox();
@@ -79,71 +92,77 @@ test("five labelled camera targets connect to their own service guides", async (
   expect(failures).toEqual([]);
 });
 
-test("illustrated map, deep links, zoom-free navigation and search", async ({page})=>{
+test("illustrated map, deep links, zoom-free navigation and search", async ({ page }) => {
   await blockGraphics(page);
-  await page.goto("/");
-  await expect(page.locator("[data-scene-state]")).toHaveAttribute("data-scene-state","2d");
-  await page.getByRole("button",{name:"Mulai jelajah"}).click();
-  await page.locator(".location-choice").filter({hasText:"Paviliun Halal"}).click();
-  await page.getByRole("link",{name:"Buka panduan",exact:true}).click();
+  await signInCitizen(page);
+  await expect(page.locator("[data-scene-state]")).toHaveAttribute("data-scene-state", "2d");
+  await page.getByRole("button", { name: "Mulai jelajah" }).click();
+  await page.locator(".location-choice").filter({ hasText: "Paviliun Halal" }).click();
+  await page.getByRole("link", { name: "Buka panduan", exact: true }).click();
   await expect(page).toHaveURL(/\/layanan\/halal$/);
-  await page.getByRole("button",{name:"Cari layanan",exact:true}).click();
-  const search=page.getByRole("dialog");
+  await page.getByRole("button", { name: "Cari layanan", exact: true }).click();
+  const search = page.getByRole("dialog");
   await search.getByRole("textbox").fill("NIB");
   await search.getByRole("link").first().click();
   await expect(page).toHaveURL(/\/layanan\/perizinan$/);
   await page.goto("/?lokasi=pangan");
-  await expect(page.getByRole("heading",{name:"Layanan Pangan",exact:true})).toBeVisible();
-  await page.getByRole("button",{name:"Tutup informasi bangunan"}).click();
+  await expect(page.getByRole("heading", { name: "Layanan Pangan", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Tutup informasi bangunan" }).click();
   await expect(page).not.toHaveURL(/lokasi=/);
 });
 
-test("directory keeps text, filters and history in sync", async ({page})=>{
+test("directory keeps text, filters and history in sync", async ({ page }) => {
   await page.goto("/layanan");
-  const search = page.getByRole("searchbox",{name:"Cari layanan"});
-  await search.pressSequentially("sertifikasi halal",{delay:0});
+  const search = page.getByRole("searchbox", { name: "Cari layanan" });
+  await search.pressSequentially("sertifikasi halal", { delay: 0 });
   await expect(search).toHaveValue("sertifikasi halal");
   await expect(page.locator("[data-service]")).toHaveCount(1);
-  await page.getByRole("link",{name:/Buka panduan/}).click();
+  await page.getByRole("link", { name: /Buka panduan/ }).click();
   await expect(page).toHaveURL(/\/layanan\/halal$/);
   await page.goBack();
   await expect(search).toHaveValue("sertifikasi halal");
-  await page.getByRole("button",{name:"Hapus filter"}).click();
+  await page.getByRole("button", { name: "Hapus filter" }).click();
   await expect(page.locator("[data-service]")).toHaveCount(7);
-  await page.getByRole("combobox",{name:"Filter instansi"}).selectOption("dpmptsp");
+  await page.getByRole("combobox", { name: "Filter instansi" }).selectOption("dpmptsp");
   await expect(page.locator("[data-service]")).toHaveCount(1);
-  await expect(page.locator("[data-service]")).toHaveAttribute("data-service","perizinan");
-  await page.getByRole("combobox",{name:"Filter instansi"}).selectOption("pupr");
+  await expect(page.locator("[data-service]")).toHaveAttribute("data-service", "perizinan");
+  await page.getByRole("combobox", { name: "Filter instansi" }).selectOption("pupr");
   await expect(page.locator("[data-service]")).toHaveCount(1);
-  await expect(page.locator("[data-service]")).toHaveAttribute("data-service","bangunan");
+  await expect(page.locator("[data-service]")).toHaveAttribute("data-service", "bangunan");
 });
 
-test("mobile building sheet, mobile menu and guest account access", async ({page})=>{
-  await page.setViewportSize({width:390,height:844});
+test("mobile building sheet, mobile menu and guest account access", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await blockGraphics(page);
-  await page.goto("/");
+  await signInCitizen(page);
   await page.locator('[data-building="umkm"]').click();
   await expect(page.locator(".building-panel")).toBeInViewport();
-  await page.getByRole("button",{name:"Tutup informasi bangunan"}).click();
-  await page.getByRole("button",{name:"Buka menu"}).click();
-  await page.getByRole("navigation",{name:"Navigasi seluler"}).getByRole("link",{name:"Pendampingan"}).click();
-  await expect(page.getByRole("heading",{name:"Ruang pendampingan"})).toBeVisible();
+  await page.getByRole("button", { name: "Tutup informasi bangunan" }).click();
+  await page.getByRole("button", { name: "Buka menu" }).click();
+  await page.getByRole("navigation", { name: "Navigasi seluler" }).getByRole("link", { name: "Pendampingan" }).click();
+  await expect(page.getByRole("heading", { name: "Ruang pendampingan" })).toBeVisible();
+
+  // Log out to verify guest /akun layout on mobile
+  await page.getByRole("button", { name: "Buka menu" }).click();
+  await page.getByRole("navigation", { name: "Navigasi seluler" }).getByRole("button", { name: /Keluar/ }).click();
+  await expect(page).toHaveURL(/\/masuk/);
+
   await page.goto("/akun");
-  await expect(page.locator('input[type=password]')).toBeVisible();
+  await expect(page.locator("input[type=password]")).toBeVisible();
   const headingBox = await page.getByRole("heading", { name: "Pendampingan untuk usaha Anda." }).boundingBox();
   const ticketBox = await page.locator("aside > div[aria-hidden]").boundingBox();
   expect(headingBox && ticketBox && headingBox.x + headingBox.width <= ticketBox.x + 12).toBe(true);
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("the directory is searchable with JavaScript disabled", async ({browser,baseURL})=>{
-  const context=await browser.newContext({javaScriptEnabled:false,baseURL});
-  const page=await context.newPage();
+test("the directory is searchable with JavaScript disabled", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  const page = await context.newPage();
   await page.goto("/layanan");
-  await page.getByRole("searchbox",{name:"Cari layanan"}).fill("SPP-IRT");
-  await page.getByRole("button",{name:"Tampilkan hasil"}).click();
+  await page.getByRole("searchbox", { name: "Cari layanan" }).fill("SPP-IRT");
+  await page.getByRole("button", { name: "Tampilkan hasil" }).click();
   await expect(page.locator("[data-service]")).toHaveCount(1);
-  await page.getByRole("link",{name:/Buka panduan/}).click();
+  await page.getByRole("link", { name: /Buka panduan/ }).click();
   await expect(page).toHaveURL(/\/layanan\/pangan$/);
   await context.close();
 });

@@ -40,6 +40,9 @@ const dayShadowColor = new Color("#445744");
 const duskShadowColor = new Color("#273044");
 const hoverEmissive = new Color("#cfa055");
 const duskEmissive = new Color("#ffba66");
+const authorizedEmissive = new Color("#4da377");
+const fullBuildingTint = new Color("#ffffff");
+const lockedBuildingTint = new Color("#9ba59f");
 
 function objectSite(object: Object3D): BuildingId | undefined {
   let ancestor: Object3D | null = object;
@@ -84,7 +87,17 @@ function buildStudioEnvironment(gl: WebGLRenderer) {
   return target;
 }
 
-function Scene({ selected, onSelect, command, atmosphere = "siang", pins, onPaint, onFailure }: Props) {
+function Scene({
+  selected,
+  onSelect,
+  command,
+  atmosphere = "siang",
+  authorizedBuildingId,
+  isAdminScoped = false,
+  pins,
+  onPaint,
+  onFailure,
+}: Props) {
   const getRenderer = useThree(state => state.get);
   const size = useThree(state => state.size);
   const invalidate = useThree(state => state.invalidate);
@@ -335,9 +348,26 @@ function Scene({ selected, onSelect, command, atmosphere = "siang", pins, onPain
       if (material) {
         const isHovered = id === pointerOn.current;
         const isSelected = id === selectedId;
+        const isOwnAuthorized = Boolean(isAdminScoped && authorizedBuildingId === id);
+        const isLockedBuilding = Boolean(isAdminScoped && authorizedBuildingId && authorizedBuildingId !== id);
         const warmBase = duskMix.current * .045;
-        material.emissive.copy(hoverEmissive).lerp(duskEmissive, duskMix.current);
-        material.emissiveIntensity = isHovered ? .12 + warmBase : isSelected ? .045 + warmBase : warmBase;
+
+        if (isLockedBuilding) {
+          material.color.copy(lockedBuildingTint);
+          material.roughness = .94;
+          material.emissive.copy(hoverEmissive).lerp(duskEmissive, duskMix.current);
+          material.emissiveIntensity = isSelected ? .035 : isHovered ? .05 : 0;
+        } else if (isOwnAuthorized) {
+          material.color.copy(fullBuildingTint);
+          material.roughness = .80;
+          material.emissive.copy(authorizedEmissive).lerp(hoverEmissive, isHovered ? .6 : .22);
+          material.emissiveIntensity = isHovered ? .16 + warmBase : isSelected ? .095 + warmBase : .06 + warmBase;
+        } else {
+          material.color.copy(fullBuildingTint);
+          material.roughness = .85;
+          material.emissive.copy(hoverEmissive).lerp(duskEmissive, duskMix.current);
+          material.emissiveIntensity = isHovered ? .12 + warmBase : isSelected ? .045 + warmBase : warmBase;
+        }
       }
     }
     if (projectionDirty.current) {
@@ -373,7 +403,13 @@ function Scene({ selected, onSelect, command, atmosphere = "siang", pins, onPain
         if (id && event.delta < 5) { event.stopPropagation(); onSelect(id); }
       }} onPointerMove={pointerMove} onPointerOut={() => { pointerOn.current = undefined; getRenderer().gl.domElement.style.cursor = "grab"; invalidate(); }} />
       <CloudShadows clock={time} dusk={duskMix} />
-      <SelectionBeacon selected={selectedId} hovered={pointerOn} clock={time} reduced={reduced} />
+      <SelectionBeacon
+        selected={selectedId}
+        authorized={isAdminScoped ? (authorizedBuildingId ?? undefined) : undefined}
+        hovered={pointerOn}
+        clock={time}
+        reduced={reduced}
+      />
       <FountainSpray clock={time} dusk={duskMix} />
       <CanalGlints clock={time} dusk={duskMix} />
       <Birds clock={time} dusk={duskMix} />

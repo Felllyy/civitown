@@ -127,25 +127,40 @@ function Beacon({ wantedRef, clock, reduced, pulse, strength }: {
   return <mesh ref={mesh} geometry={geometry} material={material} raycast={noopRaycast} renderOrder={3} visible={false} />;
 }
 
-export function SelectionBeacon({ selected, hovered, clock, reduced }: {
+export function SelectionBeacon({ selected, authorized, hovered, clock, reduced }: {
   selected: BuildingId | undefined;
+  authorized?: BuildingId | undefined;
   hovered: RefObject<BuildingId | undefined>;
   clock: Clock;
   reduced: RefObject<boolean>;
 }) {
   const selectedRef = useRef<BuildingId | undefined>(selected);
+  const authorizedRef = useRef<BuildingId | undefined>(authorized);
+  const authorityTargetRef = useRef<BuildingId | undefined>(undefined);
   const hoverTargetRef = useRef<BuildingId | undefined>(undefined);
 
   useEffect(() => {
     selectedRef.current = selected;
   }, [selected]);
 
+  useEffect(() => {
+    authorizedRef.current = authorized;
+  }, [authorized]);
+
   useFrame(() => {
-    hoverTargetRef.current = hovered.current !== selectedRef.current ? hovered.current : undefined;
+    authorityTargetRef.current =
+      authorizedRef.current && authorizedRef.current !== selectedRef.current
+        ? authorizedRef.current
+        : undefined;
+    hoverTargetRef.current =
+      hovered.current !== selectedRef.current && hovered.current !== authorityTargetRef.current
+        ? hovered.current
+        : undefined;
   });
 
   return <>
     <Beacon wantedRef={selectedRef} clock={clock} reduced={reduced} pulse={1} strength={.95} />
+    <Beacon wantedRef={authorityTargetRef} clock={clock} reduced={reduced} pulse={1} strength={.78} />
     <Beacon wantedRef={hoverTargetRef} clock={clock} reduced={reduced} pulse={0} strength={.52} />
   </>;
 }

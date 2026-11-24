@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
-import { ArrowDown, ArrowRight, ClipboardList, Inbox, LogIn, MessagesSquare, NotebookPen, Plus, UserRound } from "lucide-react";
+import { ArrowDown, ArrowRight, ClipboardList, Inbox, LogIn, MessagesSquare, NotebookPen, Plus, ShieldCheck, UserRound } from "lucide-react";
 import { services } from "@/data/catalog";
 import { RequestForm } from "@/components/assistance/Forms";
 import { Breadcrumb, StatusBadge, Steps } from "@/components/assistance/Shared";
 import styles from "@/components/assistance/assistance.module.css";
-import { currentAccount } from "@/lib/assistance/session";
+import { getCurrentAuth } from "@/lib/auth/session";
+import { homePathForAuth, isAdminRole, roleBadgeLabel } from "@/lib/auth/types";
 import { listRequests, type CaseSummary } from "@/lib/assistance/store";
 import { formatDate, serviceName, statusLabels } from "@/lib/assistance/display";
 
@@ -24,7 +25,42 @@ function History({ entries, staff }: { entries: CaseSummary[]; staff: boolean })
 }
 
 export default async function AssistancePage({ searchParams }: { searchParams: Promise<{ layanan?: string; status?: string }> }) {
-  const [account, query] = await Promise.all([currentAccount(), searchParams]);
+  const [auth, query] = await Promise.all([getCurrentAuth(), searchParams]);
+  if (isAdminRole(auth) && auth) {
+    return (
+      <main className={styles.page}>
+        <Breadcrumb current="Pendampingan" />
+        <header className={styles.intro}>
+          <span className={styles.eyebrow}>
+            <ShieldCheck size={15} /> {roleBadgeLabel(auth)}
+          </span>
+          <h1>Ruang pendampingan warga</h1>
+          <p>
+            Anda masuk sebagai {auth.name} ({roleBadgeLabel(auth)}). Ruang konsultasi pendampingan
+            diperuntukkan bagi masyarakat/UMKM dan petugas pendampingan CIVITOWN.
+          </p>
+        </header>
+        <section className={styles.card}>
+          <h2>Kembali ke workspace administratif Anda</h2>
+          <p className={styles.cardLead}>
+            Kelola permohonan perizinan instansi Anda melalui dasbor admin atau jelajahi desa 3D.
+          </p>
+          <div className={styles.actions}>
+            <Link className={styles.primary} href={homePathForAuth(auth)}>
+              Buka Dasbor Anda <ArrowRight size={16} />
+            </Link>
+            <Link className={styles.secondary} href="/">
+              Jelajahi Desa 3D
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
+  const account =
+    auth && (auth.role === "warga" || auth.role === "petugas")
+      ? { id: auth.id, username: auth.username, name: auth.name, role: auth.role }
+      : undefined;
   const preset = services.find((item) => item.id === query.layanan);
   const back = "/pendampingan" + (preset ? "?layanan=" + preset.id : "");
   const login = "/akun?kembali=" + encodeURIComponent(back);

@@ -1,11 +1,17 @@
-import { ArrowUpRight, X } from "lucide-react";
-import { buildings } from "@/data/catalog";
+import { ArrowUpRight, Lock, ShieldCheck, X } from "lucide-react";
+import { buildings, type BuildingId } from "@/data/catalog";
 import { locationIds, locations } from "@/components/world/locations";
 
 export default function LocationMenu({
-  selected, onSelect, onClose,
+  selected,
+  authorizedBuildingId,
+  isAdminScoped = false,
+  onSelect,
+  onClose,
 }: {
   selected: string | null;
+  authorizedBuildingId?: BuildingId | null;
+  isAdminScoped?: boolean;
   onSelect: (id: string) => void;
   onClose: () => void;
 }) {
@@ -14,9 +20,15 @@ export default function LocationMenu({
       <div className="location-menu-heading">
         <div>
           <h2>Denah desa</h2>
-          <p className="menu-subtitle">Pilih lokasi pada peta</p>
+          <p className="menu-subtitle">
+            {isAdminScoped
+              ? "Fokus gedung instansi & info publik"
+              : "Pilih lokasi pada peta"}
+          </p>
         </div>
-        <button aria-label="Tutup denah" onClick={onClose}><X size={17} /></button>
+        <button aria-label="Tutup denah" onClick={onClose}>
+          <X size={17} />
+        </button>
       </div>
       <div className="mini-plan" role="group" aria-label="Peta lokasi dari atas">
         <svg viewBox="0 0 210 100" aria-hidden="true">
@@ -41,20 +53,23 @@ export default function LocationMenu({
           <rect x="151" y="21" width="24" height="15" rx="3" fill="#d5cbb0" />
           <circle cx="163" cy="69" r="10" fill="#d5cbb0" />
         </svg>
-        {locationIds.map(id => {
+        {locationIds.map((id) => {
           const site = locations[id];
+          const isLocked = Boolean(isAdminScoped && authorizedBuildingId && authorizedBuildingId !== id);
           return (
             <button
               key={id}
               className="plan-pin"
               aria-label={"Fokus ke " + buildings[id].name}
               aria-pressed={selected === id}
-              title={buildings[id].name}
+              data-locked={isLocked ? "true" : "false"}
+              title={isLocked ? `${buildings[id].name} (Terkunci)` : buildings[id].name}
               onClick={() => onSelect(id)}
               style={{
-                left: (50 + site.x / 35.2 * 100) + "%",
-                top: (50 + site.z / 19 * 100) + "%",
-                backgroundColor: site.ink,
+                left: 50 + (site.x / 35.2) * 100 + "%",
+                top: 50 + (site.z / 19) * 100 + "%",
+                backgroundColor: isLocked ? "#7c8b82" : site.ink,
+                opacity: isLocked ? 0.72 : 1,
               }}
             >
               {site.number}
@@ -63,18 +78,31 @@ export default function LocationMenu({
         })}
       </div>
       <div className="location-list">
-        {locationIds.map(id => (
-          <button
-            className="location-choice"
-            key={id}
-            onClick={() => onSelect(id)}
-            aria-pressed={selected === id}
-          >
-            <span style={{ backgroundColor: locations[id].ink }}>{locations[id].number}</span>
-            <span className="choice-name">{buildings[id].name}</span>
-            <ArrowUpRight size={14} />
-          </button>
-        ))}
+        {locationIds.map((id) => {
+          const isLocked = Boolean(isAdminScoped && authorizedBuildingId && authorizedBuildingId !== id);
+          const isOwn = Boolean(isAdminScoped && authorizedBuildingId === id);
+          return (
+            <button
+              className="location-choice"
+              key={id}
+              onClick={() => onSelect(id)}
+              aria-pressed={selected === id}
+              data-locked={isLocked ? "true" : "false"}
+            >
+              <span style={{ backgroundColor: isLocked ? "#7c8b82" : locations[id].ink }}>
+                {locations[id].number}
+              </span>
+              <span className="choice-name">{buildings[id].name}</span>
+              {isLocked ? (
+                <Lock size={13} aria-label="Terkunci" />
+              ) : isOwn ? (
+                <ShieldCheck size={14} color="#214f3e" aria-label="Instansi Anda" />
+              ) : (
+                <ArrowUpRight size={14} />
+              )}
+            </button>
+          );
+        })}
       </div>
     </aside>
   );

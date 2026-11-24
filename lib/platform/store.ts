@@ -158,6 +158,8 @@ export interface BuildingMapStat {
   documentsToReview: number;
   totalApplications: number;
   badgeText: string;
+  locked?: boolean;
+  scope?: "all" | "institution" | "citizen" | "public";
 }
 
 const passwordKey = promisify(scrypt);
@@ -288,6 +290,23 @@ function database(): DatabaseSync {
         count INTEGER NOT NULL,
         until INTEGER NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS super_admins (
+        id TEXT PRIMARY KEY,
+        username TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        title TEXT NOT NULL,
+        passhash TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 1,
+        createdAt INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS super_admin_sessions (
+        token TEXT PRIMARY KEY,
+        superAdminId TEXT NOT NULL REFERENCES super_admins(id) ON DELETE CASCADE,
+        expiresAt INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS super_admin_sessions_admin ON super_admin_sessions(superAdminId);
 
       CREATE TABLE IF NOT EXISTS businesses (
         id TEXT PRIMARY KEY,
@@ -739,6 +758,150 @@ export function readAdminSession(
 export function revokeAdminSession(token?: string) {
   if (!token) return;
   database().prepare("DELETE FROM admin_sessions WHERE token = ?").run(digest(token));
+}
+
+export interface SuperAdmin {
+  id: string;
+  username: string;
+  name: string;
+  title: string;
+}
+
+export async function provisionSuperAdmin(
+  usernameInput: string,
+  password: string,
+  nameInput: string,
+  titleInput: string,
+) {
+  const username = cleanText(usernameInput, 3, 40, "Username super admin 3–40 karakter.").toLowerCase();
+  const name = cleanText(nameInput, 2, 70, "Nama super admin 2–70 karakter.");
+  const title = cleanText(titleInput, 2, 80, "Jabatan super admin 2–80 karakter.");
+  const passhash = await hashPassword(password);
+  const now = Date.now();
+  database().prepare(`
+    INSERT INTO super_admins (id, username, name, title, passhash, active, createdAt)
+    VALUES (?, ?, ?, ?, ?, 1, ?)
+    ON CONFLICT(username) DO UPDATE SET
+      name = excluded.name,
+      title = excluded.title,
+      passhash = excluded.passhash,
+      active = 1
+  `).run(randomUUID(), username, name, title, passhash, now);
+}
+
+export async function authenticateSuperAdmin(
+  usernameInput: unknown,
+  passwordInput: unknown,
+): Promise<SuperAdmin> {
+  const username = cleanText(usernameInput, 3, 40, "Masukkan nama pengguna Super Admin.").toLowerCase();
+  if (typeof passwordInput !== "string" || !passwordInput) {
+    throw new PlatformInputError("Masukkan kata sandi Super Admin.");
+  }
+  const db = database();
+  const attemptKey = `super:${username}`;
+  const now = Date.now();
+  const attempt = db
+    .prepare("SELECT count, until FROM admin_login_attempts WHERE key = ?")
+    .get(attemptKey) as { count: number; until: number } | undefined;
+  if (attempt && attempt.until > now && attempt.count >= 8) {
+    throw new PlatformInputError("Terlalu banyak percobaan masuk. Tunggu beberapa menit lalu coba lagi.");
+  }
+
+  const row = plain<SuperAdmin & { passhash: string; active: number }>(
+    db.prepare("SELECT id, username, name, title, passhash, active FROM super_admins WHERE username = ?").get(username),
+  );
+  const valid = Boolean(row && row.active === 1 && (await verifyPassword(passwordInput, row.passhash)));
+  if (!valid || !row) {
+    const nextCount = attempt && attempt.until > now ? attempt.count + 1 : 1;
+    db.prepare(`
+      INSERT INTO admin_login_attempts (key, count, until) VALUES (?, ?, ?)
+      ON CONFLICT(key) DO UPDATE SET count = excluded.count, until = excluded.until
+    `).run(attemptKey, nextCount, now + 10 * 60 * 1000);
+    throw new PlatformInputError("Nama pengguna atau kata sandi Super Admin tidak sesuai.");
+  }
+
+  db.prepare("DELETE FROM admin_login_attempts WHERE key = ?").run(attemptKey);
+  recordAudit(db, {
+    actorType: "super_admin",
+    actorId: row.id,
+    actorName: row.name,
+    institutionId: null,
+    action: "super_admin_login",
+    targetType: "system",
+    targetId: "civitown",
+  });
+  return { id: row.id, username: row.username, name: row.name, title: row.title };
+}
+
+export function issueSuperAdminSession(admin: SuperAdmin): string {
+  const token = randomBytes(32).toString("hex");
+  const now = Date.now();
+  atomic((db) => {
+    db.prepare("DELETE FROM super_admin_sessions WHERE expiresAt <= ?").run(now);
+    db.prepare("INSERT INTO super_admin_sessions (token, superAdminId, expiresAt) VALUES (?, ?, ?)").run(
+      digest(token),
+      admin.id,
+      now + adminSessionMaxAge * 1000,
+    );
+  });
+  return token;
+}
+
+export function readSuperAdminSession(token?: string): SuperAdmin | undefined {
+  if (!token || !/^[0-9a-f]{64}$/.test(token)) return undefined;
+  return plain<SuperAdmin>(
+    database()
+      .prepare(`
+        SELECT s.id, s.username, s.name, s.title
+        FROM super_admin_sessions ses
+        JOIN super_admins s ON s.id = ses.superAdminId
+        WHERE ses.token = ? AND ses.expiresAt > ? AND s.active = 1
+      `)
+      .get(digest(token), Date.now()),
+  );
+}
+
+export function revokeSuperAdminSession(token?: string) {
+  if (!token) return;
+  database().prepare("DELETE FROM super_admin_sessions WHERE token = ?").run(digest(token));
+}
+
+export function getSuperAdminOverview() {
+  const db = database();
+  const applications = plainAll<ApplicationSummary>(
+    db
+      .prepare(`
+        SELECT
+          a.*,
+          acc.name AS ownerName,
+          b.name AS businessName,
+          (SELECT COUNT(*) FROM application_documents d WHERE d.applicationId = a.id AND d.status IN ('menunggu','perlu_revisi')) AS pendingDocsCount,
+          (SELECT COUNT(*) FROM application_documents d WHERE d.applicationId = a.id) AS totalDocsCount
+        FROM applications a
+        JOIN accounts acc ON acc.id = a.ownerId
+        JOIN businesses b ON b.id = a.businessId
+        ORDER BY a.updatedAt DESC
+        LIMIT 50
+      `)
+      .all(),
+  );
+  const auditLogs = plainAll<AuditLogRecord>(
+    db.prepare("SELECT * FROM audit_logs ORDER BY createdAt DESC LIMIT 30").all(),
+  );
+  const totalUsers = Number((db.prepare("SELECT COUNT(*) AS c FROM accounts WHERE role = 'warga'").get() as { c: number }).c);
+  const totalBusinesses = Number((db.prepare("SELECT COUNT(*) AS c FROM businesses").get() as { c: number }).c);
+  const totalIssued = Number((db.prepare("SELECT COUNT(*) AS c FROM issued_documents").get() as { c: number }).c);
+  const mapStats = getBuildingMapStats();
+  const counts = {
+    totalApplications: applications.length,
+    pending: applications.filter((a) => ["diajukan", "ditinjau", "diajukan_ulang", "diteruskan"].includes(a.status)).length,
+    revision: applications.filter((a) => a.status === "perlu_revisi").length,
+    issued: totalIssued,
+    rejected: applications.filter((a) => a.status === "ditolak").length,
+    totalUsers,
+    totalBusinesses,
+  };
+  return { counts, applications, auditLogs, mapStats };
 }
 
 /* ============================================================================
@@ -1272,7 +1435,11 @@ export function getInstitutionDashboardData(institutionId: InstitutionId, status
   return { stats, applications, auditLogs, notifications };
 }
 
-export function getInstitutionApplicationDetail(admin: InstitutionAdmin, applicationId: string) {
+export function getInstitutionApplicationDetail(
+  admin: InstitutionAdmin,
+  applicationId: string,
+  isSuperAdmin = false,
+) {
   const db = database();
   const app = queryApplicationSummaryById(db, applicationId);
   if (!app) return undefined;
@@ -1281,7 +1448,7 @@ export function getInstitutionApplicationDetail(admin: InstitutionAdmin, applica
     .prepare("SELECT 1 FROM application_history WHERE applicationId = ? AND institutionId = ? LIMIT 1")
     .get(applicationId, admin.institutionId);
 
-  if (app.currentInstitutionId !== admin.institutionId && !hasHistory) {
+  if (!isSuperAdmin && app.currentInstitutionId !== admin.institutionId && !hasHistory) {
     throw new PlatformAccessError("Permohonan ini tidak berada dalam kewenangan instansi Anda.");
   }
 
@@ -1296,7 +1463,10 @@ export function getInstitutionApplicationDetail(admin: InstitutionAdmin, applica
     db.prepare("SELECT * FROM issued_documents WHERE applicationId = ? ORDER BY issuedAt DESC").all(applicationId),
   );
   const stages = resolveWorkflowStages(app.serviceId, app.riskLevel, app.kbliCode);
-  const canAct = app.currentInstitutionId === admin.institutionId && app.status !== "terbit" && app.status !== "ditolak";
+  const canAct =
+    (isSuperAdmin || app.currentInstitutionId === admin.institutionId) &&
+    app.status !== "terbit" &&
+    app.status !== "ditolak";
 
   return { application: app, business, documents, history, issued, stages, canAct };
 }
@@ -1306,6 +1476,7 @@ export function verifyApplicationDocument(
   documentId: string,
   decision: DocumentStatus,
   reviewNoteInput: unknown,
+  isSuperAdmin = false,
 ) {
   if (!["terverifikasi", "perlu_revisi", "ditolak"].includes(decision)) {
     throw new PlatformInputError("Pilih status verifikasi dokumen yang valid.");
@@ -1333,7 +1504,7 @@ export function verifyApplicationDocument(
       | undefined;
 
     if (!doc) throw new PlatformInputError("Dokumen tidak ditemukan.");
-    if (doc.currentInstitutionId !== admin.institutionId) {
+    if (!isSuperAdmin && doc.currentInstitutionId !== admin.institutionId) {
       throw new PlatformAccessError("Anda tidak berwenang memverifikasi dokumen untuk instansi lain.");
     }
 
@@ -1342,7 +1513,7 @@ export function verifyApplicationDocument(
       UPDATE application_documents
       SET status = ?, reviewNote = ?, reviewedByAdminId = ?, reviewedAt = ?
       WHERE id = ?
-    `).run(decision, reviewNote, admin.id, now, documentId);
+    `).run(decision, reviewNote, isSuperAdmin ? null : admin.id, now, documentId);
 
     // Move application from diajukan/diajukan_ulang to ditinjau automatically when admin starts verifying
     if (doc.appStatus === "diajukan" || doc.appStatus === "diajukan_ulang") {
@@ -1410,6 +1581,7 @@ export function processApplicationAction(
   action: AdminWorkflowAction,
   noteInput: unknown,
   targetInstitutionId?: InstitutionId,
+  isSuperAdmin = false,
 ) {
   const note =
     action === "perlu_revisi" || action === "ditolak"
@@ -1421,7 +1593,7 @@ export function processApplicationAction(
   return atomic((db) => {
     const app = queryApplicationSummaryById(db, applicationId);
     if (!app) throw new PlatformInputError("Permohonan tidak ditemukan.");
-    if (app.currentInstitutionId !== admin.institutionId) {
+    if (!isSuperAdmin && app.currentInstitutionId !== admin.institutionId) {
       throw new PlatformAccessError(
         `Permohonan ini sedang berada di ${institutions[app.currentInstitutionId].shortName}, bukan di kewenangan instansi Anda.`,
       );
@@ -1493,7 +1665,7 @@ export function processApplicationAction(
         UPDATE application_documents
         SET status = 'terverifikasi', reviewedByAdminId = COALESCE(reviewedByAdminId, ?), reviewedAt = COALESCE(reviewedAt, ?)
         WHERE applicationId = ? AND status = 'menunggu'
-      `).run(admin.id, now, app.id);
+      `).run(isSuperAdmin ? null : admin.id, now, app.id);
 
       const year = new Date(now).getFullYear();
       const serial = randomBytes(3).toString("hex").toUpperCase();
@@ -1597,7 +1769,7 @@ export function processApplicationAction(
  * ========================================================================== */
 
 export function readAuthorizedDocument(
-  actor: { citizenId?: string; admin?: InstitutionAdmin },
+  actor: { citizenId?: string; admin?: InstitutionAdmin; isSuperAdmin?: boolean },
   documentId: string,
 ): { fileName: string; mimeType: string; buffer: Buffer } | undefined {
   const db = database();
@@ -1613,11 +1785,12 @@ export function readAuthorizedDocument(
 
   const isOwner = Boolean(actor.citizenId && doc.ownerId === actor.citizenId);
   const isAuthorizedAdmin = Boolean(
-    actor.admin &&
-      (doc.currentInstitutionId === actor.admin.institutionId ||
-        db
-          .prepare("SELECT 1 FROM application_history WHERE applicationId = ? AND institutionId = ? LIMIT 1")
-          .get(doc.applicationId, actor.admin.institutionId)),
+    actor.isSuperAdmin ||
+      (actor.admin &&
+        (doc.currentInstitutionId === actor.admin.institutionId ||
+          db
+            .prepare("SELECT 1 FROM application_history WHERE applicationId = ? AND institutionId = ? LIMIT 1")
+            .get(doc.applicationId, actor.admin.institutionId))),
   );
   if (!isOwner && !isAuthorizedAdmin) return undefined;
 
@@ -1627,7 +1800,7 @@ export function readAuthorizedDocument(
 }
 
 export function readAuthorizedIssuedDocument(
-  actor: { citizenId?: string; admin?: InstitutionAdmin },
+  actor: { citizenId?: string; admin?: InstitutionAdmin; isSuperAdmin?: boolean },
   issuedId: string,
 ): IssuedDocumentRecord | undefined {
   const db = database();
@@ -1636,7 +1809,7 @@ export function readAuthorizedIssuedDocument(
   );
   if (!doc) return undefined;
   const isOwner = Boolean(actor.citizenId && doc.ownerId === actor.citizenId);
-  const isAdmin = Boolean(actor.admin && doc.institutionId === actor.admin.institutionId);
+  const isAdmin = Boolean(actor.isSuperAdmin || (actor.admin && doc.institutionId === actor.admin.institutionId));
   if (!isOwner && !isAdmin) return undefined;
   return doc;
 }
@@ -1704,6 +1877,130 @@ export function getBuildingMapStats(): Record<BuildingId, BuildingMapStat> {
       documentsToReview,
       totalApplications,
       badgeText,
+      locked: false,
+      scope: "all",
+    };
+  }
+  return result;
+}
+
+export type MapStatsScope =
+  | { role: "super_admin" }
+  | { role: "admin_instansi"; institutionId: InstitutionId }
+  | { role: "warga"; ownerId: string }
+  | { role: "petugas" };
+
+export function getScopedBuildingMapStats(scope: MapStatsScope): Record<BuildingId, BuildingMapStat> {
+  if (scope.role === "super_admin") {
+    return getBuildingMapStats();
+  }
+
+  if (scope.role === "admin_instansi") {
+    const all = getBuildingMapStats();
+    const scoped = {} as Record<BuildingId, BuildingMapStat>;
+    for (const inst of institutionList) {
+      if (inst.id === scope.institutionId) {
+        scoped[inst.buildingId] = {
+          ...all[inst.buildingId],
+          locked: false,
+          scope: "institution",
+        };
+      } else {
+        scoped[inst.buildingId] = {
+          buildingId: inst.buildingId,
+          institutionId: inst.id,
+          institutionName: inst.name,
+          shortName: inst.shortName,
+          pendingApplications: 0,
+          newApplications: 0,
+          documentsToReview: 0,
+          totalApplications: 0,
+          badgeText: "",
+          locked: true,
+          scope: "institution",
+        };
+      }
+    }
+    return scoped;
+  }
+
+  if (scope.role === "warga") {
+    const db = database();
+    const appCounts = db
+      .prepare(`
+        SELECT
+          currentInstitutionId AS institutionId,
+          SUM(CASE WHEN status IN ('diajukan','ditinjau','diajukan_ulang','diteruskan','perlu_revisi') THEN 1 ELSE 0 END) AS pendingApplications,
+          SUM(CASE WHEN status IN ('diajukan','diajukan_ulang') THEN 1 ELSE 0 END) AS newApplications,
+          COUNT(*) AS totalApplications
+        FROM applications
+        WHERE ownerId = ?
+        GROUP BY currentInstitutionId
+      `)
+      .all(scope.ownerId) as {
+        institutionId: InstitutionId;
+        pendingApplications: number;
+        newApplications: number;
+        totalApplications: number;
+      }[];
+
+    const docCounts = db
+      .prepare(`
+        SELECT
+          a.currentInstitutionId AS institutionId,
+          COUNT(*) AS documentsToReview
+        FROM application_documents d
+        JOIN applications a ON a.id = d.applicationId
+        WHERE a.ownerId = ? AND d.status IN ('menunggu','perlu_revisi') AND a.status NOT IN ('terbit','ditolak')
+        GROUP BY a.currentInstitutionId
+      `)
+      .all(scope.ownerId) as { institutionId: InstitutionId; documentsToReview: number }[];
+
+    const appByInst = new Map(appCounts.map((r) => [r.institutionId, r]));
+    const docByInst = new Map(docCounts.map((r) => [r.institutionId, Number(r.documentsToReview || 0)]));
+    const result = {} as Record<BuildingId, BuildingMapStat>;
+    for (const inst of institutionList) {
+      const counts = appByInst.get(inst.id);
+      const pendingApplications = Number(counts?.pendingApplications || 0);
+      const newApplications = Number(counts?.newApplications || 0);
+      const totalApplications = Number(counts?.totalApplications || 0);
+      const documentsToReview = docByInst.get(inst.id) ?? 0;
+      const badgeText =
+        pendingApplications > 0
+          ? `${String(pendingApplications).padStart(2, "0")} Ajuan Anda`
+          : "";
+      result[inst.buildingId] = {
+        buildingId: inst.buildingId,
+        institutionId: inst.id,
+        institutionName: inst.name,
+        shortName: inst.shortName,
+        pendingApplications,
+        newApplications,
+        documentsToReview,
+        totalApplications,
+        badgeText,
+        locked: false,
+        scope: "citizen",
+      };
+    }
+    return result;
+  }
+
+  // Petugas / read-only public summary
+  const result = {} as Record<BuildingId, BuildingMapStat>;
+  for (const inst of institutionList) {
+    result[inst.buildingId] = {
+      buildingId: inst.buildingId,
+      institutionId: inst.id,
+      institutionName: inst.name,
+      shortName: inst.shortName,
+      pendingApplications: 0,
+      newApplications: 0,
+      documentsToReview: 0,
+      totalApplications: 0,
+      badgeText: "",
+      locked: false,
+      scope: "public",
     };
   }
   return result;
@@ -1721,6 +2018,16 @@ export async function ensureLocalPlatformSeed() {
   if (!allowDemoSeed || localBootstrapDone) return;
 
   const db = database();
+  const superCount = (db.prepare("SELECT COUNT(*) AS c FROM super_admins").get() as { c: number }).c;
+  if (superCount === 0) {
+    await provisionSuperAdmin(
+      "superadmin",
+      process.env.CIVITOWN_SUPER_ADMIN_PASSWORD || "SuperAdminCivitown2026!",
+      "Koordinator Utama CIVITOWN",
+      "Super Administrator Lintas Instansi",
+    );
+  }
+
   const adminCount = (db.prepare("SELECT COUNT(*) AS c FROM institution_admins").get() as { c: number }).c;
   if (adminCount > 0) {
     localBootstrapDone = true;

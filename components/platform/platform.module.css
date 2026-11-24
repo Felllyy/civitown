@@ -145,6 +145,9 @@
   gap: 20px;
   align-items: start;
 }
+.grid2 > * {
+  min-width: 0;
+}
 .gridCards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -161,6 +164,7 @@
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: clamp(18px, 2.5vw, 28px);
+  min-width: 0;
 }
 .cardMuted {
   background: var(--sage);
@@ -277,7 +281,11 @@
 .alertSuccess { background: #e3f0e4; color: #1e5432; border: 1px solid #c0dcc2; }
 .alertInfo { background: #edf3e8; color: #2b4e3c; border: 1px solid #cddbc8; }
 
-.tableWrap { overflow-x: auto; }
+.tableWrap {
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -482,9 +490,9 @@
 
 @media (max-width: 980px) {
   .statsGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .grid2, .gridCards { grid-template-columns: 1fr; }
+  .grid2, .gridCards { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 680px) {
   .statsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .formRow, .gridCards2 { grid-template-columns: 1fr; }
+  .formRow, .gridCards2 { grid-template-columns: minmax(0, 1fr); }
 }

@@ -1,6 +1,5 @@
-import { currentAccount } from "@/lib/assistance/session";
+import { getCurrentAuth } from "@/lib/auth/session";
 import { institutions, riskLevelLabels, type RiskLevel } from "@/lib/platform/institutions";
-import { currentInstitutionAdmin } from "@/lib/platform/session";
 import { readAuthorizedIssuedDocument } from "@/lib/platform/store";
 
 export const dynamic = "force-dynamic";
@@ -27,21 +26,33 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
-  const [{ id }, citizen, admin] = await Promise.all([
-    context.params,
-    currentAccount(),
-    currentInstitutionAdmin(),
-  ]);
-  if (!citizen && !admin) {
+  const [{ id }, auth] = await Promise.all([context.params, getCurrentAuth()]);
+  if (!auth) {
     return new Response("Autentikasi diperlukan.", { status: 401 });
   }
   if (!/^TERBIT-[A-F0-9]{6}$/.test(id)) {
     return new Response("Dokumen tidak valid.", { status: 404 });
   }
 
-  const doc = readAuthorizedIssuedDocument({ citizenId: citizen?.id, admin }, id);
+  const doc = readAuthorizedIssuedDocument(
+    {
+      citizenId: auth.role === "warga" ? auth.id : undefined,
+      admin:
+        auth.role === "admin_instansi" && auth.institutionId
+          ? {
+              id: auth.id,
+              institutionId: auth.institutionId,
+              username: auth.username,
+              name: auth.name,
+              title: auth.title,
+            }
+          : undefined,
+      isSuperAdmin: auth.role === "super_admin",
+    },
+    id,
+  );
   if (!doc) {
-    return new Response("Dokumen tidak ditemukan atau Anda tidak berwenang mengaksesnya.", { status: 404 });
+    return new Response("Dokumen tidak ditemukan atau Anda tidak berwenang mengaksesnya.", { status: 403 });
   }
 
   const inst = institutions[doc.institutionId];

@@ -16,6 +16,7 @@ import {
   Info,
   Landmark,
   LifeBuoy,
+  Lock,
   LogIn,
   MapPin,
   ShieldCheck,
@@ -26,7 +27,8 @@ import styles from "@/components/services/services.module.css";
 import platformStyles from "@/components/platform/platform.module.css";
 import ServiceApplicationForm from "@/components/platform/ServiceApplicationForm";
 import { ApplicationStatusBadge, formatDateTime, StageProgressTimeline } from "@/components/platform/SharedUI";
-import { currentAccount } from "@/lib/assistance/session";
+import { getCurrentAuth } from "@/lib/auth/session";
+import { canManageInstitution, homePathForAuth, isAdminRole } from "@/lib/auth/types";
 import { institutions, resolveWorkflowStages } from "@/lib/platform/institutions";
 import { ensureLocalPlatformSeed, listBusinesses, listCitizenApplications } from "@/lib/platform/store";
 
@@ -48,16 +50,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function GuidePage({ params }: Props) {
   await ensureLocalPlatformSeed();
-  const [{ id }, account] = await Promise.all([params, currentAccount()]);
+  const [{ id }, auth] = await Promise.all([params, getCurrentAuth()]);
   const service = findService(id);
   if (!service) notFound();
 
   const Icon = serviceIcons[service.buildingId];
   const institution = institutions[service.institutionId];
   const defaultStages = resolveWorkflowStages(service.id, "rendah");
-  const isCitizen = account?.role === "warga";
-  const businesses = isCitizen ? listBusinesses(account.id) : [];
-  const existingApps = isCitizen ? listCitizenApplications(account.id, service.id) : [];
+  const isCitizen = auth?.role === "warga";
+  const isAdmin = isAdminRole(auth);
+  const canManageThisService = canManageInstitution(auth, service.institutionId);
+  const businesses = isCitizen && auth ? listBusinesses(auth.id) : [];
+  const existingApps = isCitizen && auth ? listCitizenApplications(auth.id, service.id) : [];
   const loginReturn = `/akun?kembali=${encodeURIComponent(`/layanan/${service.id}`)}`;
 
   return (
@@ -170,6 +174,37 @@ export default async function GuidePage({ params }: Props) {
                   requiredDocuments={service.requiredDocuments}
                   businesses={businesses}
                 />
+              </div>
+            ) : isAdmin && auth ? (
+              <div className={platformStyles.card}>
+                {canManageThisService ? (
+                  <>
+                    <strong style={{ fontSize: 16, color: "#183e31", display: "flex", alignItems: "center", gap: 8 }}>
+                      <ShieldCheck size={18} /> Layanan Dalam Kewenangan {institution.shortName}
+                    </strong>
+                    <p style={{ fontSize: 14, color: "#52645a", margin: "8px 0 16px" }}>
+                      Anda masuk sebagai {auth.name} ({auth.title}). Kelola dan verifikasi permohonan layanan
+                      ini melalui dasbor administrasi {institution.shortName}.
+                    </p>
+                    <Link href={`/admin/${institution.id}`} className={platformStyles.primary}>
+                      Kelola Antrean {institution.shortName} <ArrowRight size={15} />
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <strong style={{ fontSize: 16, color: "#5b4827", display: "flex", alignItems: "center", gap: 8 }}>
+                      <Lock size={17} /> Mode Informasi Publik · Di Luar Kewenangan Instansi
+                    </strong>
+                    <p style={{ fontSize: 14, color: "#52645a", margin: "8px 0 16px" }}>
+                      Layanan ini dikelola oleh <strong>{institution.shortName}</strong>, sedangkan Anda masuk
+                      sebagai Admin <strong>{auth.institutionShortName}</strong>. Anda hanya dapat meninjau
+                      panduan publik tanpa akses pengelolaan.
+                    </p>
+                    <Link href={homePathForAuth(auth)} className={platformStyles.secondary}>
+                      Kembali ke Dasbor {auth.institutionShortName} <ArrowRight size={15} />
+                    </Link>
+                  </>
+                )}
               </div>
             ) : (
               <div className={platformStyles.card}>
@@ -285,11 +320,19 @@ export default async function GuidePage({ params }: Props) {
               <dd>{service.relatedAuthorities.join(" · ")}</dd>
             </dl>
             <p className={styles.note}>{service.note}</p>
-            <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 8 }}>
-              <Link href={`/admin/${institution.id}/login`} className={platformStyles.secondary} style={{ minHeight: 36, fontSize: 12 }}>
-                <ShieldCheck size={14} /> Admin Login ({institution.shortName})
-              </Link>
-            </div>
+            {canManageThisService ? (
+              <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 8 }}>
+                <Link href={`/admin/${institution.id}`} className={platformStyles.primary} style={{ minHeight: 36, fontSize: 12 }}>
+                  <ShieldCheck size={14} /> Dasbor {institution.shortName}
+                </Link>
+              </div>
+            ) : !auth ? (
+              <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 8 }}>
+                <Link href={`/masuk?peran=admin&instansi=${institution.id}`} className={platformStyles.secondary} style={{ minHeight: 36, fontSize: 12 }}>
+                  <ShieldCheck size={14} /> Admin Login ({institution.shortName})
+                </Link>
+              </div>
+            ) : null}
           </section>
 
           <section className={styles.facts}>

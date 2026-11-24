@@ -3,9 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { findService, type InstitutionId, type ServiceId } from "@/data/catalog";
-import { currentAccount } from "@/lib/assistance/session";
+import {
+  clearAllAuthCookies,
+  getCurrentAuth,
+  openInstitutionAdminSession,
+  resolveInstitutionActor,
+} from "@/lib/auth/session";
 import { isInstitutionId, type DocumentStatus } from "./institutions";
-import { closeAdminSession, currentInstitutionAdmin, openAdminSession } from "./session";
 import {
   authenticateInstitutionAdmin,
   createLicensingApplication,
@@ -67,37 +71,39 @@ export async function adminLoginAction(
       form.get("username"),
       form.get("password"),
     );
-    await openAdminSession(admin);
+    await openInstitutionAdminSession(admin);
   } catch (error) {
     if (error instanceof PlatformInputError || error instanceof PlatformAccessError) {
       return { message: error.message };
     }
     throw error;
   }
+  revalidatePath("/", "layout");
   redirect(`/admin/${institutionId}`);
 }
 
 export async function adminLogoutAction(form: FormData) {
-  const institutionId = str(form, "institutionId");
-  await closeAdminSession();
-  if (isInstitutionId(institutionId)) {
-    redirect(`/admin/${institutionId}/login`);
+  const switchTo = str(form, "switchInstitutionId");
+  await clearAllAuthCookies();
+  revalidatePath("/", "layout");
+  if (isInstitutionId(switchTo)) {
+    redirect(`/masuk?peran=admin&instansi=${switchTo}`);
   }
-  redirect("/admin");
+  redirect("/masuk");
 }
 
 export async function saveBusinessAction(
   _previous: PlatformFormState,
   form: FormData,
 ): Promise<PlatformFormState> {
-  const account = await currentAccount();
-  if (!account) redirect("/akun?kembali=%2Fdasbor");
-  if (account.role !== "warga") {
+  const auth = await getCurrentAuth();
+  if (!auth) redirect("/akun?kembali=%2Fdasbor");
+  if (auth.role !== "warga") {
     return { message: "Pendaftaran usaha hanya tersedia untuk akun warga/UMKM." };
   }
   const returnTo = str(form, "returnTo");
   try {
-    saveBusiness(account.id, account.name, {
+    saveBusiness(auth.id, auth.name, {
       id: str(form, "id") || undefined,
       name: form.get("name"),
       category: form.get("category"),
@@ -126,23 +132,22 @@ export async function submitApplicationAction(
   _previous: PlatformFormState,
   form: FormData,
 ): Promise<PlatformFormState> {
-  const account = await currentAccount();
+  const auth = await getCurrentAuth();
   const serviceId = str(form, "serviceId") as ServiceId;
   const svc = findService(serviceId);
   if (!svc) return { message: "Layanan tidak ditemukan." };
-  if (!account) {
+  if (!auth) {
     redirect(`/akun?kembali=${encodeURIComponent(`/layanan/${serviceId}`)}`);
   }
-  if (account.role !== "warga") {
+  if (auth.role !== "warga") {
     return { message: "Pengajuan izin usaha memerlukan akun warga/UMKM." };
   }
 
   let applicationId: string;
   try {
     let businessId = str(form, "businessId");
-    // Allow inline business creation if user has not created one yet
     if (businessId === "__new__") {
-      const created = saveBusiness(account.id, account.name, {
+      const created = saveBusiness(auth.id, auth.name, {
         name: form.get("newBusinessName"),
         category: form.get("newBusinessCategory"),
         kbliCode: form.get("newBusinessKbli"),
@@ -161,12 +166,15 @@ export async function submitApplicationAction(
       form,
       svc.requiredDocuments.map((d) => ({ code: d.code, label: d.label })),
     );
-    const createdApp = createLicensingApplication(account, {
-      businessId,
-      serviceId,
-      notes: form.get("notes"),
-      files,
-    });
+    const createdApp = createLicensingApplication(
+      { id: auth.id, name: auth.name },
+      {
+        businessId,
+        serviceId,
+        notes: form.get("notes"),
+        files,
+      },
+    );
     applicationId = createdApp.id;
   } catch (error) {
     if (error instanceof PlatformInputError || error instanceof PlatformAccessError) {
@@ -177,6 +185,7 @@ export async function submitApplicationAction(
 
   revalidatePath("/");
   revalidatePath("/dasbor");
+  revalidatePath("/admin/super");
   revalidatePath(`/layanan/${serviceId}`);
   redirect(`/dasbor/permohonan/${applicationId}?terkirim=1`);
 }
@@ -185,11 +194,14 @@ export async function resubmitApplicationAction(
   _previous: PlatformFormState,
   form: FormData,
 ): Promise<PlatformFormState> {
-  const account = await currentAccount();
+  const auth = await getCurrentAuth();
   const applicationId = str(form, "applicationId");
   const serviceId = str(form, "serviceId") as ServiceId;
-  if (!account) {
+  if (!auth) {
     redirect(`/akun?kembali=${encodeURIComponent(`/dasbor/permohonan/${applicationId}`)}`);
+  }
+  if (auth.role !== "warga") {
+    return { message: "Pengajuan ulang hanya dapat dilakukan oleh pemohon UMKM." };
   }
   const svc = findService(serviceId);
   if (!svc) return { message: "Layanan tidak valid." };
@@ -199,7 +211,7 @@ export async function resubmitApplicationAction(
       form,
       svc.requiredDocuments.map((d) => ({ code: d.code, label: d.label })),
     );
-    resubmitCitizenApplication(account, applicationId, form.get("note"), files);
+    resubmitCitizenApplication({ id: auth.id, name: auth.name }, applicationId, form.get("note"), files);
   } catch (error) {
     if (error instanceof PlatformInputError || error instanceof PlatformAccessError) {
       return { message: error.message };
@@ -214,9 +226,9 @@ export async function resubmitApplicationAction(
 }
 
 export async function markNotificationsReadAction() {
-  const account = await currentAccount();
-  if (!account) return;
-  markCitizenNotificationsRead(account.id);
+  const auth = await getCurrentAuth();
+  if (!auth || auth.role !== "warga") return;
+  markCitizenNotificationsRead(auth.id);
   revalidatePath("/dasbor");
 }
 
@@ -226,14 +238,24 @@ export async function verifyDocumentAction(
 ): Promise<PlatformFormState> {
   const institutionId = str(form, "institutionId");
   if (!isInstitutionId(institutionId)) return { message: "Instansi tidak valid." };
-  const admin = await currentInstitutionAdmin(institutionId);
-  if (!admin) redirect(`/admin/${institutionId}/login`);
+  const auth = await getCurrentAuth();
+  if (!auth) redirect("/masuk");
+  const actor = resolveInstitutionActor(auth, institutionId);
+  if (!actor) {
+    return { message: "Akses ditolak: Anda tidak berwenang memverifikasi berkas pada instansi ini." };
+  }
 
   const documentId = str(form, "documentId");
   const decision = str(form, "decision") as DocumentStatus;
   let applicationId: string;
   try {
-    applicationId = verifyApplicationDocument(admin, documentId, decision, form.get("reviewNote"));
+    applicationId = verifyApplicationDocument(
+      actor.admin,
+      documentId,
+      decision,
+      form.get("reviewNote"),
+      actor.isSuperAdmin,
+    );
   } catch (error) {
     if (error instanceof PlatformInputError || error instanceof PlatformAccessError) {
       return { message: error.message };
@@ -242,6 +264,7 @@ export async function verifyDocumentAction(
   }
 
   revalidatePath("/");
+  revalidatePath("/admin/super");
   revalidatePath(`/admin/${institutionId}`);
   revalidatePath(`/admin/${institutionId}/permohonan/${applicationId}`);
   revalidatePath(`/dasbor/permohonan/${applicationId}`);
@@ -254,8 +277,12 @@ export async function processApplicationActionHandler(
 ): Promise<PlatformFormState> {
   const institutionId = str(form, "institutionId");
   if (!isInstitutionId(institutionId)) return { message: "Instansi tidak valid." };
-  const admin = await currentInstitutionAdmin(institutionId);
-  if (!admin) redirect(`/admin/${institutionId}/login`);
+  const auth = await getCurrentAuth();
+  if (!auth) redirect("/masuk");
+  const actor = resolveInstitutionActor(auth, institutionId);
+  if (!actor) {
+    return { message: "Akses ditolak: Anda tidak berwenang memproses permohonan instansi ini." };
+  }
 
   const applicationId = str(form, "applicationId");
   const action = str(form, "action") as AdminWorkflowAction;
@@ -263,7 +290,14 @@ export async function processApplicationActionHandler(
   const targetInstitutionId = isInstitutionId(targetRaw) ? (targetRaw as InstitutionId) : undefined;
 
   try {
-    processApplicationAction(admin, applicationId, action, form.get("note"), targetInstitutionId);
+    processApplicationAction(
+      actor.admin,
+      applicationId,
+      action,
+      form.get("note"),
+      targetInstitutionId,
+      actor.isSuperAdmin,
+    );
   } catch (error) {
     if (error instanceof PlatformInputError || error instanceof PlatformAccessError) {
       return { message: error.message };
@@ -273,6 +307,7 @@ export async function processApplicationActionHandler(
 
   revalidatePath("/");
   revalidatePath("/dasbor");
+  revalidatePath("/admin/super");
   revalidatePath(`/dasbor/permohonan/${applicationId}`);
   revalidatePath(`/admin/${institutionId}`);
   revalidatePath(`/admin/${institutionId}/permohonan/${applicationId}`);

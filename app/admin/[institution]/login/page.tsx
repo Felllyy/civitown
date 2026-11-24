@@ -3,8 +3,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ChevronRight, Landmark, MapPin, ShieldCheck } from "lucide-react";
+import { getCurrentAuth, resolveInstitutionActor } from "@/lib/auth/session";
+import { roleBadgeLabel } from "@/lib/auth/types";
 import { institutions, isInstitutionId } from "@/lib/platform/institutions";
-import { currentInstitutionAdmin } from "@/lib/platform/session";
 import { ensureLocalPlatformSeed } from "@/lib/platform/store";
 import { AdminLoginForm } from "@/components/platform/AdminForms";
 import styles from "@/components/platform/platform.module.css";
@@ -28,11 +29,12 @@ export default async function InstitutionAdminLoginPage({ params }: Props) {
   const { institution } = await params;
   if (!isInstitutionId(institution)) notFound();
 
-  const existing = await currentInstitutionAdmin(institution);
-  if (existing) redirect(`/admin/${institution}`);
+  const auth = await getCurrentAuth();
+  if (resolveInstitutionActor(auth, institution)) {
+    redirect(`/admin/${institution}`);
+  }
 
   const inst = institutions[institution];
-  const otherAdmin = await currentInstitutionAdmin();
 
   return (
     <main className={styles.page}>
@@ -140,11 +142,11 @@ export default async function InstitutionAdminLoginPage({ params }: Props) {
             Masuk menggunakan akun administrator khusus <strong>{inst.shortName}</strong> untuk memverifikasi berkas dan memproses permohonan.
           </p>
 
-          {otherAdmin && otherAdmin.institutionId !== institution && (
+          {auth && (
             <div className={styles.alertInfo}>
               <span>
-                Anda sedang masuk sebagai admin <strong>{institutions[otherAdmin.institutionId].shortName}</strong>. Masuk di halaman ini akan mengganti sesi ke{" "}
-                <strong>{inst.shortName}</strong>.
+                Anda sedang masuk sebagai <strong>{roleBadgeLabel(auth)}</strong> (@{auth.username}). Masuk di
+                halaman ini akan mengganti sesi Anda ke <strong>{inst.shortName}</strong>.
               </span>
             </div>
           )}
@@ -152,11 +154,11 @@ export default async function InstitutionAdminLoginPage({ params }: Props) {
           <AdminLoginForm institutionId={institution} placeholderUsername={inst.defaultAdminUsername} />
 
           <div style={{ marginTop: 20, paddingTop: 14, borderTop: "1px solid #e2e8dd", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10, fontSize: 12.5 }}>
-            <Link href="/admin" style={{ color: "#214f3e", fontWeight: 650 }}>
-              ← Pilih instansi lain
+            <Link href={`/masuk?peran=admin&instansi=${institution}`} style={{ color: "#214f3e", fontWeight: 650 }}>
+              ← Portal Masuk Terpadu
             </Link>
-            <Link href={`/?lokasi=${inst.buildingId}`} style={{ color: "#52645a", display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <MapPin size={13} /> Kembali ke peta desa
+            <Link href="/layanan" style={{ color: "#52645a", display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <MapPin size={13} /> Direktori layanan
             </Link>
           </div>
         </section>

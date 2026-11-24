@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { Component, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Lock } from "lucide-react";
 import { buildings } from "@/data/catalog";
 import { locationIds, locations, type Pins, type VillageProps } from "./locations";
 import poster from "./poster-pins.json";
@@ -35,47 +36,97 @@ export default function Village(props: VillageProps) {
     return () => cancelAnimationFrame(frame);
   }, [fallback]);
 
-  return <div className={styles.stage} data-scene-state={mode} aria-label="Peta desa layanan CIVITOWN">
-    <div className={styles.poster} role="img" aria-label="Miniatur desa dengan lima gedung layanan, alun-alun dan kanal" />
-    {supported && mode !== "2d" && <div className={styles.live}>
-      <SceneBoundary onError={fallback}>
-        <Interactive {...props} pins={pins} onPaint={showLive} onFailure={fallback} />
-      </SceneBoundary>
-    </div>}
-    <div className={styles.labels} role="group" aria-label="Pilih gedung layanan">
-      {locationIds.map((id) => {
-        const [x, y] = poster.overview[id];
-        const [mx, my] = poster.compact[id];
-        const stat = props.stats?.[id];
-        const hasPending = Boolean(stat && (stat.pendingApplications > 0 || stat.documentsToReview > 0));
-        const badgeTitle = stat
-          ? `${stat.shortName} — ${String(stat.pendingApplications).padStart(2, "0")} Permohonan Menunggu · ${String(stat.documentsToReview).padStart(2, "0")} Berkas Verifikasi`
-          : buildings[id].name;
-        return <button
-          type="button" key={id} className={styles.pin}
-          aria-label={buildings[id].name} aria-pressed={props.selected === id}
-          title={badgeTitle}
-          data-building={id}
-          data-pending-count={stat?.pendingApplications ?? 0}
-          ref={(node) => { pins.current[id] = node; }}
-          style={{
-            "--pin-color": locations[id].ink,
-            "--poster-x": x - .5, "--poster-y": y - .5,
-            "--compact-x": mx - .5, "--compact-y": my - .5,
-          } as CSSProperties}
-          onClick={() => props.onSelect(id)}
-        >
-          {hasPending && stat && (
-            <span className={styles.badge} aria-hidden="true">
-              <i />
-              <span className={styles.badgeText}>{stat.badgeText}</span>
-              <span className={styles.badgeCompact}>{stat.pendingApplications || stat.documentsToReview}</span>
-            </span>
-          )}
-          <span className={styles.number}>{locations[id].number}</span>
-          <span className={styles.name}>{buildings[id].name}</span>
-        </button>;
-      })}
+  return (
+    <div
+      className={styles.stage}
+      data-scene-state={mode}
+      data-admin-scoped={props.isAdminScoped ? "true" : "false"}
+      aria-label="Peta desa layanan CIVITOWN"
+    >
+      <div className={styles.poster} role="img" aria-label="Miniatur desa dengan lima gedung layanan, alun-alun dan kanal" />
+      {supported && mode !== "2d" && (
+        <div className={styles.live}>
+          <SceneBoundary onError={fallback}>
+            <Interactive {...props} pins={pins} onPaint={showLive} onFailure={fallback} />
+          </SceneBoundary>
+        </div>
+      )}
+      <div className={styles.labels} role="group" aria-label="Pilih gedung layanan">
+        {locationIds.map((id) => {
+          const [x, y] = poster.overview[id];
+          const [mx, my] = poster.compact[id];
+          const stat = props.stats?.[id];
+          const isLocked = Boolean(
+            props.isAdminScoped && props.authorizedBuildingId && props.authorizedBuildingId !== id,
+          );
+          const isAuthorized = Boolean(
+            props.isSuperAdmin || (props.isAdminScoped && props.authorizedBuildingId === id),
+          );
+          const isOwnAdminBuilding = Boolean(
+            props.isAdminScoped && props.authorizedBuildingId === id,
+          );
+          const hasPending = Boolean(
+            !isLocked && stat && (stat.pendingApplications > 0 || stat.documentsToReview > 0),
+          );
+          const badgeTitle = isLocked
+            ? `${buildings[id].name} — Informasi Publik (Di luar kewenangan instansi Anda)`
+            : stat && hasPending
+              ? `${stat.shortName} — ${String(stat.pendingApplications).padStart(2, "0")} Permohonan Menunggu · ${String(stat.documentsToReview).padStart(2, "0")} Berkas Verifikasi`
+              : isOwnAdminBuilding
+                ? `${buildings[id].name} — Gedung Kewenangan Instansi Anda`
+                : buildings[id].name;
+
+          return (
+            <button
+              type="button"
+              key={id}
+              className={styles.pin}
+              aria-label={isLocked ? `${buildings[id].name} (Terkunci)` : buildings[id].name}
+              aria-pressed={props.selected === id}
+              title={badgeTitle}
+              data-building={id}
+              data-locked={isLocked ? "true" : "false"}
+              data-authorized={isAuthorized ? "true" : "false"}
+              data-pending-count={isLocked ? 0 : (stat?.pendingApplications ?? 0)}
+              ref={(node) => { pins.current[id] = node; }}
+              style={{
+                "--pin-color": isLocked ? "#748279" : locations[id].ink,
+                "--poster-x": x - 0.5,
+                "--poster-y": y - 0.5,
+                "--compact-x": mx - 0.5,
+                "--compact-y": my - 0.5,
+              } as CSSProperties}
+              onClick={() => props.onSelect(id)}
+            >
+              {hasPending && stat ? (
+                <span className={styles.badge} aria-hidden="true">
+                  <i />
+                  <span className={styles.badgeText}>{stat.badgeText}</span>
+                  <span className={styles.badgeCompact}>
+                    {stat.pendingApplications || stat.documentsToReview}
+                  </span>
+                </span>
+              ) : isOwnAdminBuilding ? (
+                <span className={`${styles.badge} ${styles.badgeOwn}`} aria-hidden="true">
+                  <i />
+                  <span className={styles.badgeText}>Instansi Anda</span>
+                  <span className={styles.badgeCompact}>★</span>
+                </span>
+              ) : null}
+
+              <span className={styles.number}>
+                {isLocked ? <Lock size={10} strokeWidth={2.3} aria-hidden="true" /> : locations[id].number}
+              </span>
+              <span className={styles.name}>{buildings[id].name}</span>
+              {isLocked && (
+                <span className={styles.lockTag} aria-hidden="true">
+                  Terkunci
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
     </div>
-  </div>;
+  );
 }

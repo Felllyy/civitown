@@ -14,9 +14,10 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
+import { getCurrentAuth, resolveInstitutionActor } from "@/lib/auth/session";
+import { homePathForAuth, roleBadgeLabel } from "@/lib/auth/types";
 import { adminLogoutAction } from "@/lib/platform/actions";
 import { institutions, isInstitutionId, riskLevelLabels } from "@/lib/platform/institutions";
-import { currentInstitutionAdmin } from "@/lib/platform/session";
 import {
   ensureLocalPlatformSeed,
   getInstitutionApplicationDetail,
@@ -45,18 +46,19 @@ export default async function AdminApplicationReviewPage({
   searchParams: Promise<{ diproses?: string }>;
 }) {
   await ensureLocalPlatformSeed();
-  const [{ institution, id }, query, anyAdmin] = await Promise.all([
+  const [{ institution, id }, query, auth] = await Promise.all([
     params,
     searchParams,
-    currentInstitutionAdmin(),
+    getCurrentAuth(),
   ]);
   if (!isInstitutionId(institution)) notFound();
-  if (!anyAdmin) redirect(`/admin/${institution}/login`);
+  if (!auth) redirect(`/admin/${institution}/login`);
 
   const inst = institutions[institution];
+  const actor = resolveInstitutionActor(auth, institution);
 
-  if (anyAdmin.institutionId !== institution) {
-    const ownInst = institutions[anyAdmin.institutionId];
+  if (!actor) {
+    const ownInst = auth.institutionId ? institutions[auth.institutionId] : null;
     return (
       <main className={styles.page}>
         <section className={styles.card} style={{ maxWidth: 640, margin: "40px auto", textAlign: "center" }}>
@@ -65,13 +67,15 @@ export default async function AdminApplicationReviewPage({
             Akses Ditolak (RBAC)
           </h1>
           <p className={styles.lead} style={{ marginTop: 10 }}>
-            Akun admin <strong>{ownInst.shortName}</strong> tidak berwenang memproses berkas pada instansi{" "}
-            <strong>{inst.shortName}</strong>.
+            Akun <strong>{ownInst ? `admin ${ownInst.shortName}` : roleBadgeLabel(auth)}</strong> tidak berwenang
+            memproses berkas pada instansi <strong>{inst.shortName}</strong>.
           </p>
-          <div style={{ display: "flex", justifyContent: "center", gap: 10, marginTop: 18 }}>
-            <Link href={`/admin/${ownInst.id}`} className={styles.primary}>Kembali ke Dasbor {ownInst.shortName}</Link>
+          <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap", marginTop: 18 }}>
+            <Link href={homePathForAuth(auth)} className={styles.primary}>
+              {ownInst ? `Kembali ke Dasbor ${ownInst.shortName}` : "Kembali ke Workspace Anda"}
+            </Link>
             <form action={adminLogoutAction}>
-              <input type="hidden" name="institutionId" value={institution} />
+              <input type="hidden" name="switchInstitutionId" value={institution} />
               <button type="submit" className={styles.secondary}>Ganti akun instansi</button>
             </form>
           </div>
@@ -82,7 +86,7 @@ export default async function AdminApplicationReviewPage({
 
   let detail;
   try {
-    detail = getInstitutionApplicationDetail(anyAdmin, id);
+    detail = getInstitutionApplicationDetail(actor.admin, id, actor.isSuperAdmin);
   } catch (error) {
     if (error instanceof PlatformAccessError) {
       return (

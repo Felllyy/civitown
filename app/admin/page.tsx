@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ChevronRight, Landmark, MapPin, ShieldCheck } from "lucide-react";
+import { redirect } from "next/navigation";
+import { ArrowRight, ChevronRight, Landmark, Lock, MapPin, ShieldAlert, ShieldCheck } from "lucide-react";
+import { getCurrentAuth } from "@/lib/auth/session";
+import { canManageInstitution, homePathForAuth, roleBadgeLabel } from "@/lib/auth/types";
 import { institutionList } from "@/lib/platform/institutions";
-import { currentInstitutionAdmin } from "@/lib/platform/session";
-import { ensureLocalPlatformSeed, getBuildingMapStats } from "@/lib/platform/store";
+import { ensureLocalPlatformSeed, getScopedBuildingMapStats } from "@/lib/platform/store";
 import styles from "@/components/platform/platform.module.css";
 
 export const metadata: Metadata = {
@@ -16,10 +18,48 @@ export const runtime = "nodejs";
 
 export default async function AdminPortalIndexPage() {
   await ensureLocalPlatformSeed();
-  const [activeAdmin, mapStats] = await Promise.all([
-    currentInstitutionAdmin(),
-    Promise.resolve(getBuildingMapStats()),
-  ]);
+  const auth = await getCurrentAuth();
+
+  if (!auth) {
+    redirect("/masuk?peran=admin");
+  }
+
+  if (auth.role !== "admin_instansi" && auth.role !== "super_admin") {
+    return (
+      <main className={styles.page}>
+        <section className={styles.card} style={{ maxWidth: 640, margin: "40px auto", textAlign: "center" }}>
+          <ShieldAlert size={42} color="#9c3824" style={{ margin: "0 auto 12px" }} />
+          <h1
+            style={{
+              fontFamily: "var(--font-display, Georgia, serif)",
+              fontSize: 38,
+              color: "#183e31",
+              fontWeight: 400,
+            }}
+          >
+            Akses Portal Instansi Ditolak
+          </h1>
+          <p className={styles.lead} style={{ marginTop: 10 }}>
+            Anda masuk sebagai <strong>{roleBadgeLabel(auth)}</strong> (@{auth.username}). Portal
+            administrasi instansi hanya diperuntukkan bagi Admin Instansi dan Super Admin CIVITOWN.
+          </p>
+          <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap", marginTop: 18 }}>
+            <Link href={homePathForAuth(auth)} className={styles.primary}>
+              Kembali ke Workspace Anda
+            </Link>
+            <Link href="/" className={styles.secondary}>
+              Jelajahi Desa 3D
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  const mapStats =
+    auth.role === "super_admin"
+      ? getScopedBuildingMapStats({ role: "super_admin" })
+      : getScopedBuildingMapStats({ role: "admin_instansi", institutionId: auth.institutionId! });
 
   return (
     <main className={styles.page}>
@@ -32,69 +72,100 @@ export default async function AdminPortalIndexPage() {
       <header className={styles.hero}>
         <div>
           <span className={styles.eyebrow}>
-            <ShieldCheck size={14} /> Kontrol Akses Berbasis Instansi (RBAC)
+            <ShieldCheck size={14} /> {roleBadgeLabel(auth)} · Kontrol Akses Berbasis Instansi (RBAC)
           </span>
           <h1>Portal Instansi Pemerintah.</h1>
           <p>
-            Setiap instansi memiliki halaman login, akun administrator, antrean permohonan, dan riwayat verifikasi tersendiri sesuai kewenangannya.
+            {auth.role === "super_admin"
+              ? "Anda masuk sebagai Super Admin dengan kewenangan penuh untuk memantau dan mengelola seluruh 5 instansi."
+              : `Anda masuk sebagai Admin ${auth.institutionShortName}. Hanya instansi dalam kewenangan Anda yang terbuka untuk pengelolaan.`}
           </p>
         </div>
-        {activeAdmin && (
-          <Link href={`/admin/${activeAdmin.institutionId}`} className={styles.primary}>
-            Lanjut ke Dasbor {activeAdmin.username} <ArrowRight size={15} />
-          </Link>
-        )}
+        <Link href={homePathForAuth(auth)} className={styles.primary}>
+          {auth.role === "super_admin" ? "Dasbor Super Admin" : `Dasbor ${auth.institutionShortName}`}{" "}
+          <ArrowRight size={15} />
+        </Link>
       </header>
 
       <section className={styles.gridCards} aria-label="Daftar instansi pemerintah">
         {institutionList.map((inst) => {
           const stat = mapStats[inst.buildingId];
-          const isCurrent = activeAdmin?.institutionId === inst.id;
+          const allowed = canManageInstitution(auth, inst.id);
           return (
-            <article key={inst.id} className={styles.instCard}>
+            <article
+              key={inst.id}
+              className={styles.instCard}
+              style={!allowed ? { opacity: 0.78, background: "#f5f7f3" } : undefined}
+            >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                <span className={styles.instChip} style={{ backgroundColor: inst.color }}>
-                  <Landmark size={12} /> {inst.code}
+                <span
+                  className={styles.instChip}
+                  style={{ backgroundColor: allowed ? inst.color : "#73827a" }}
+                >
+                  {allowed ? <Landmark size={12} /> : <Lock size={12} />} {inst.code}
                 </span>
                 <Image
                   src={`/world/${inst.buildingId}.webp`}
                   alt=""
                   width={76}
                   height={54}
-                  style={{ objectFit: "contain" }}
+                  style={{ objectFit: "contain", filter: allowed ? undefined : "grayscale(65%)" }}
                 />
               </div>
               <h2 style={{ fontSize: 19, color: "#183e31", lineHeight: 1.2 }}>{inst.shortName}</h2>
               <p style={{ fontSize: 12.5, fontWeight: 600, color: "#4b6254" }}>{inst.name}</p>
               <p style={{ fontSize: 13, color: "#52645a", lineHeight: 1.5 }}>{inst.description}</p>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
-                <div style={{ background: "#f2f6eb", border: "1px solid #d5e0cd", borderRadius: 9, padding: "8px 10px" }}>
-                  <strong style={{ display: "block", fontSize: 18, fontFamily: "ui-monospace, monospace", color: "#183e31" }}>
-                    {String(stat?.pendingApplications ?? 0).padStart(2, "0")}
-                  </strong>
-                  <span style={{ fontSize: 11, color: "#52645a" }}>Menunggu</span>
+              {allowed ? (
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 }}>
+                  <div style={{ background: "#f2f6eb", border: "1px solid #d5e0cd", borderRadius: 9, padding: "8px 10px" }}>
+                    <strong style={{ display: "block", fontSize: 18, fontFamily: "ui-monospace, monospace", color: "#183e31" }}>
+                      {String(stat?.pendingApplications ?? 0).padStart(2, "0")}
+                    </strong>
+                    <span style={{ fontSize: 11, color: "#52645a" }}>Menunggu</span>
+                  </div>
+                  <div style={{ background: "#f2f6eb", border: "1px solid #d5e0cd", borderRadius: 9, padding: "8px 10px" }}>
+                    <strong style={{ display: "block", fontSize: 18, fontFamily: "ui-monospace, monospace", color: "#183e31" }}>
+                      {String(stat?.documentsToReview ?? 0).padStart(2, "0")}
+                    </strong>
+                    <span style={{ fontSize: 11, color: "#52645a" }}>Berkas verifikasi</span>
+                  </div>
                 </div>
-                <div style={{ background: "#f2f6eb", border: "1px solid #d5e0cd", borderRadius: 9, padding: "8px 10px" }}>
-                  <strong style={{ display: "block", fontSize: 18, fontFamily: "ui-monospace, monospace", color: "#183e31" }}>
-                    {String(stat?.documentsToReview ?? 0).padStart(2, "0")}
-                  </strong>
-                  <span style={{ fontSize: 11, color: "#52645a" }}>Berkas verifikasi</span>
+              ) : (
+                <div
+                  style={{
+                    background: "#f3efe4",
+                    border: "1px solid #d9ceb5",
+                    borderRadius: 9,
+                    padding: "8px 10px",
+                    fontSize: 12,
+                    color: "#5b4a28",
+                    marginTop: 4,
+                  }}
+                >
+                  Terkunci — berada di luar kewenangan {auth.institutionShortName}.
                 </div>
-              </div>
+              )}
 
               <div style={{ fontSize: 12, color: "#566a5e", marginTop: 2 }}>
                 {inst.phone} · {inst.serviceHours}
               </div>
 
               <div style={{ marginTop: "auto", paddingTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <Link
-                  href={isCurrent ? `/admin/${inst.id}` : `/admin/${inst.id}/login`}
-                  className={styles.primary}
-                  style={{ flex: 1 }}
-                >
-                  {isCurrent ? "Buka Dasbor" : "ADMIN LOGIN"} <ArrowRight size={14} />
-                </Link>
+                {allowed ? (
+                  <Link href={`/admin/${inst.id}`} className={styles.primary} style={{ flex: 1 }}>
+                    Buka Dasbor <ArrowRight size={14} />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className={styles.secondary}
+                    style={{ flex: 1, opacity: 0.7, cursor: "not-allowed" }}
+                  >
+                    <Lock size={14} /> Akses Terkunci
+                  </button>
+                )}
                 <Link
                   href={`/?lokasi=${inst.buildingId}`}
                   className={styles.secondary}

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Header from "@/components/navigation/Header";
 import Brand from "@/components/navigation/Brand";
+import { AuthProvider } from "@/lib/auth/context";
+import { getCurrentAuth } from "@/lib/auth/session";
+import { ensureLocalPlatformSeed } from "@/lib/platform/store";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -8,31 +11,37 @@ export const metadata: Metadata = {
   description:
     "Jelajahi desa layanan digital untuk menemukan panduan perizinan, sertifikasi, dan pendampingan usaha di Indonesia.",
 };
-export default function RootLayout({
+
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  await ensureLocalPlatformSeed();
+  const auth = await getCurrentAuth();
+
   return (
     <html lang="id" data-scroll-behavior="smooth">
-      <body>
-        <a className="skip-link" href="#konten">
-          Langsung ke konten
-        </a>
-        <Header />
-        <div id="konten" tabIndex={-1}>
-          {children}
-        </div>
-        <footer className="global-footer">
-          <div className="shell footer-inner">
-            <Brand />
-            <p>
-              Panduan independen untuk UMKM Indonesia.
-              <br />
-              Izin dan sertifikat diterbitkan oleh instansi berwenang.
-            </p>
+      <body data-auth-role={auth?.role ?? "guest"} data-auth-institution={auth?.institutionId ?? ""}>
+        <AuthProvider initialAuth={auth}>
+          <a className="skip-link" href="#konten">
+            Langsung ke konten
+          </a>
+          <Header auth={auth} />
+          <div id="konten" tabIndex={-1}>
+            {children}
           </div>
-        </footer>
+          <footer className="global-footer">
+            <div className="shell footer-inner">
+              <Brand />
+              <p>
+                Platform terpadu pelayanan perizinan dan pendampingan UMKM Indonesia.
+                <br />
+                Izin dan sertifikat diterbitkan oleh instansi berwenang.
+              </p>
+            </div>
+          </footer>
+        </AuthProvider>
       </body>
     </html>
   );

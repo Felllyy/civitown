@@ -6,6 +6,8 @@ import { ArrowLeft, ArrowUpRight, BadgeCheck, CheckCircle2, ClipboardList, Corne
 import { Breadcrumb, StatusBadge } from "@/components/assistance/Shared";
 import { ReplyForm } from "@/components/assistance/Forms";
 import styles from "@/components/assistance/assistance.module.css";
+import { getCurrentAuth } from "@/lib/auth/session";
+import { homePathForAuth, isAdminRole } from "@/lib/auth/types";
 import { currentAccount } from "@/lib/assistance/session";
 import { readRequest } from "@/lib/assistance/store";
 import { serviceName, formatDate, statusLabels } from "@/lib/assistance/display";
@@ -15,8 +17,9 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export default async function RequestPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ dikirim?: string }> }) {
-  const [account, { id }, query] = await Promise.all([currentAccount(), params, searchParams]);
+  const [auth, account, { id }, query] = await Promise.all([getCurrentAuth(), currentAccount(), params, searchParams]);
   if (!/^[A-F0-9]{16}$/.test(id)) notFound();
+  if (isAdminRole(auth) && auth) redirect(homePathForAuth(auth));
   if (!account) redirect("/akun?kembali=" + encodeURIComponent("/pendampingan/" + id));
   const result = readRequest(account, id);
   if (!result) notFound();

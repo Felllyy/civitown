@@ -17,9 +17,11 @@ import {
   LayoutDashboard,
   MapPin,
   Radar,
+  ShieldAlert,
 } from "lucide-react";
 import { services } from "@/data/catalog";
-import { currentAccount } from "@/lib/assistance/session";
+import { getCurrentAuth } from "@/lib/auth/session";
+import { homePathForAuth, roleBadgeLabel } from "@/lib/auth/types";
 import { markNotificationsReadAction } from "@/lib/platform/actions";
 import {
   businessScaleLabels,
@@ -53,13 +55,47 @@ export default async function CitizenDashboardPage({
   searchParams: Promise<{ tab?: string }>;
 }) {
   await ensureLocalPlatformSeed();
-  const [account, query] = await Promise.all([currentAccount(), searchParams]);
-  if (!account) {
+  const [auth, query] = await Promise.all([getCurrentAuth(), searchParams]);
+  if (!auth) {
     redirect("/akun?kembali=%2Fdasbor");
   }
-  if (account.role !== "warga") {
+  if (auth.role === "petugas") {
     redirect("/pendampingan");
   }
+  if (auth.role !== "warga") {
+    return (
+      <main className={styles.page}>
+        <section className={styles.card} style={{ maxWidth: 640, margin: "40px auto", textAlign: "center" }}>
+          <ShieldAlert size={42} color="#214f3e" style={{ margin: "0 auto 12px" }} />
+          <h1
+            style={{
+              fontFamily: "var(--font-display, Georgia, serif)",
+              fontSize: 36,
+              color: "#183e31",
+              fontWeight: 400,
+            }}
+          >
+            Dasbor Khusus Pelaku UMKM
+          </h1>
+          <p className={styles.lead} style={{ marginTop: 10 }}>
+            Anda sedang masuk sebagai <strong>{roleBadgeLabel(auth)}</strong> (@{auth.username}).
+            Dasbor UMKM diperuntukkan bagi masyarakat/pelaku usaha. Gunakan workspace instansi Anda untuk
+            memproses permohonan.
+          </p>
+          <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap", marginTop: 18 }}>
+            <Link href={homePathForAuth(auth)} className={styles.primary}>
+              Kembali ke Dasbor Anda
+            </Link>
+            <Link href="/" className={styles.secondary}>
+              Jelajahi Desa 3D
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  const account = auth;
 
   const activeTab: TabId = validTabs.includes(query.tab as TabId)
     ? (query.tab as TabId)

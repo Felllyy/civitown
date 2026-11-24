@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import {
   ArrowRight,
   BookOpen,
   Compass,
   Headset,
+  Landmark,
   LayoutDashboard,
+  LogIn,
+  LogOut,
   Menu,
   Search,
   ShieldCheck,
@@ -16,22 +19,79 @@ import {
   X,
 } from "lucide-react";
 import { services } from "@/data/catalog";
+import { unifiedLogoutAction } from "@/lib/auth/actions";
+import { useAuth } from "@/lib/auth/context";
+import { roleBadgeLabel, type AuthIdentity } from "@/lib/auth/types";
+import { institutions } from "@/lib/platform/institutions";
 import Brand from "./Brand";
 
-const navigation = [
-  { href: "/", text: "Jelajahi Desa", icon: Compass },
-  { href: "/layanan", text: "Direktori Layanan", icon: BookOpen },
-  { href: "/dasbor", text: "Dasbor UMKM", icon: LayoutDashboard },
-  { href: "/pendampingan", text: "Pendampingan", icon: Headset },
-];
+interface NavItem {
+  href: string;
+  text: string;
+  icon: ComponentType<{ size?: number; strokeWidth?: number }>;
+  exact?: boolean;
+}
 
-export default function Header() {
+function getNavigationItems(auth: AuthIdentity | null): NavItem[] {
+  if (!auth) {
+    return [
+      { href: "/masuk", text: "Portal Masuk", icon: LogIn },
+      { href: "/layanan", text: "Direktori Layanan", icon: BookOpen },
+    ];
+  }
+  if (auth.role === "super_admin") {
+    return [
+      { href: "/", text: "Jelajahi Desa", icon: Compass, exact: true },
+      { href: "/admin/super", text: "Dasbor Super Admin", icon: ShieldCheck, exact: true },
+      { href: "/admin", text: "5 Instansi", icon: Landmark, exact: true },
+      { href: "/layanan", text: "Direktori Layanan", icon: BookOpen },
+    ];
+  }
+  if (auth.role === "admin_instansi" && auth.institutionId) {
+    return [
+      { href: "/", text: "Jelajahi Desa", icon: Compass, exact: true },
+      {
+        href: `/admin/${auth.institutionId}`,
+        text: `Dasbor ${auth.institutionShortName ?? "Instansi"}`,
+        icon: Landmark,
+      },
+      { href: "/layanan", text: "Direktori Layanan", icon: BookOpen },
+    ];
+  }
+  if (auth.role === "petugas") {
+    return [
+      { href: "/", text: "Jelajahi Desa", icon: Compass, exact: true },
+      { href: "/pendampingan", text: "Meja Petugas", icon: Headset },
+      { href: "/layanan", text: "Direktori Layanan", icon: BookOpen },
+    ];
+  }
+  return [
+    { href: "/", text: "Jelajahi Desa", icon: Compass, exact: true },
+    { href: "/layanan", text: "Direktori Layanan", icon: BookOpen },
+    { href: "/dasbor", text: "Dasbor UMKM", icon: LayoutDashboard },
+    { href: "/pendampingan", text: "Pendampingan", icon: Headset },
+  ];
+}
+
+function identityDestination(auth: AuthIdentity): string {
+  if (auth.role === "super_admin") return "/admin/super";
+  if (auth.role === "admin_instansi" && auth.institutionId) return `/admin/${auth.institutionId}`;
+  return "/akun";
+}
+
+export default function Header({ auth: serverAuth }: { auth?: AuthIdentity | null }) {
+  const ctxAuth = useAuth();
+  const auth = serverAuth !== undefined ? serverAuth : ctxAuth;
   const pathname = usePathname();
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const [menu, setMenu] = useState(false);
+  const [openMenuPath, setOpenMenuPath] = useState<string | null>(null);
+  const menu = openMenuPath === `${pathname}:${auth?.id ?? "guest"}`;
+  const setMenu = (next: boolean) =>
+    setOpenMenuPath(next ? `${pathname}:${auth?.id ?? "guest"}` : null);
   const [query, setQuery] = useState("");
+  const navigation = getNavigationItems(auth);
   const results = services.filter((s) =>
     [s.title, s.buildingName, s.category, ...s.keywords]
       .join(" ")
@@ -39,47 +99,66 @@ export default function Header() {
       .includes(query.toLocaleLowerCase("id").trim()),
   );
 
+  const instAccent =
+    auth?.role === "admin_instansi" && auth.institutionId
+      ? institutions[auth.institutionId].color
+      : auth?.role === "super_admin"
+        ? "#183f31"
+        : undefined;
+
+  function isNavActive(item: NavItem) {
+    if (item.exact || item.href === "/") return pathname === item.href;
+    return pathname.startsWith(item.href);
+  }
+
   function openSearch() {
-    setMenu(false);
+    setOpenMenuPath(null);
     setQuery("");
     dialog.current?.showModal();
   }
+
   useEffect(() => {
     function keydown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (dialog.current?.open) dialog.current.close();
-        else openSearch();
+        else {
+          setOpenMenuPath(null);
+          setQuery("");
+          dialog.current?.showModal();
+        }
       }
       if (event.key === "Escape" && menu) {
-        setMenu(false);
+        setOpenMenuPath(null);
         menuButton.current?.focus();
       }
     }
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   }, [menu]);
+
   return (
     <>
-      <header className="global-header">
+      <header className="global-header" data-auth-role={auth?.role ?? "guest"}>
         <div className="nav-inner shell">
           <Brand />
           <nav className="desktop-nav" aria-label="Navigasi utama">
-            {navigation.map(({ href, text, icon: Icon }) => {
-              const active =
-                href === "/" ? pathname === "/" : pathname.startsWith(href);
+            {navigation.map((item) => {
+              const Icon = item.icon;
+              const active = isNavActive(item);
               return (
                 <Link
-                  key={href}
-                  href={href}
+                  key={item.href}
+                  href={item.href}
                   aria-current={active ? "page" : undefined}
                 >
                   <Icon size={16} strokeWidth={1.8} />
-                  {text}
+                  {item.text}
                 </Link>
               );
             })}
           </nav>
+
           <div className="nav-actions">
             <button
               className="search-trigger"
@@ -89,14 +168,52 @@ export default function Header() {
               <Search size={18} />
             </button>
             <span className="nav-divider" />
-            <Link href="/admin" className="admin-portal-link" title="Portal Admin Instansi">
-              <ShieldCheck size={15} />
-              <span>Instansi</span>
-            </Link>
-            <Link href="/akun" className="account-link">
-              <UserRound size={16} />
-              <span>Akun saya</span>
-            </Link>
+
+            {auth ? (
+              <>
+                <Link
+                  href={identityDestination(auth)}
+                  className={
+                    auth.role === "admin_instansi" || auth.role === "super_admin"
+                      ? "admin-identity-pill"
+                      : "account-link"
+                  }
+                  data-role={auth.role}
+                  data-institution={auth.institutionId ?? ""}
+                  title={`${roleBadgeLabel(auth)} · ${auth.name}`}
+                >
+                  {instAccent ? (
+                    <span className="identity-dot" style={{ backgroundColor: instAccent }} />
+                  ) : (
+                    <UserRound size={15} />
+                  )}
+                  <span className="identity-text">
+                    {auth.role === "admin_instansi"
+                      ? `${auth.institutionCode} · ${auth.name}`
+                      : auth.role === "super_admin"
+                        ? `Super Admin · ${auth.name}`
+                        : auth.name}
+                  </span>
+                </Link>
+                <form action={unifiedLogoutAction} className="header-logout-form">
+                  <button
+                    type="submit"
+                    className="header-logout-btn"
+                    aria-label="Keluar dari akun"
+                    title="Keluar"
+                  >
+                    <LogOut size={15} />
+                    <span>Keluar</span>
+                  </button>
+                </form>
+              </>
+            ) : (
+              <Link href="/masuk" className="account-link">
+                <LogIn size={16} />
+                <span>Masuk</span>
+              </Link>
+            )}
+
             <button
               ref={menuButton}
               className="mobile-menu-button"
@@ -109,49 +226,72 @@ export default function Header() {
             </button>
           </div>
         </div>
+
         {menu && (
           <nav
             className="mobile-nav"
             id="mobile-menu"
             aria-label="Navigasi seluler"
           >
-            {navigation.map(({ href, text, icon: Icon }) => {
-              const active =
-                href === "/" ? pathname === "/" : pathname.startsWith(href);
+            {auth && (
+              <div className="mobile-identity-card" data-role={auth.role}>
+                <div>
+                  <span className="mobile-identity-role">{roleBadgeLabel(auth)}</span>
+                  <strong>{auth.name}</strong>
+                  <small>@{auth.username}</small>
+                </div>
+                <form action={unifiedLogoutAction}>
+                  <button type="submit" className="mobile-logout-btn">
+                    <LogOut size={14} /> Keluar
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {navigation.map((item) => {
+              const Icon = item.icon;
+              const active = isNavActive(item);
               return (
                 <Link
-                  href={href}
-                  key={href}
+                  href={item.href}
+                  key={item.href}
                   aria-current={active ? "page" : undefined}
                   onClick={() => setMenu(false)}
                 >
                   <Icon size={17} />
-                  {text}
+                  {item.text}
                   <ArrowRight size={15} />
                 </Link>
               );
             })}
-            <Link
-              href="/admin"
-              aria-current={pathname.startsWith("/admin") ? "page" : undefined}
-              onClick={() => setMenu(false)}
-            >
-              <ShieldCheck size={17} />
-              Portal Instansi
-              <ArrowRight size={15} />
-            </Link>
-            <Link
-              href="/akun"
-              aria-current={pathname.startsWith("/akun") ? "page" : undefined}
-              onClick={() => setMenu(false)}
-            >
-              <UserRound size={17} />
-              Akun saya
-              <ArrowRight size={15} />
-            </Link>
+
+            {auth && auth.role === "warga" && (
+              <Link
+                href="/akun"
+                aria-current={pathname.startsWith("/akun") ? "page" : undefined}
+                onClick={() => setMenu(false)}
+              >
+                <UserRound size={17} />
+                Akun saya
+                <ArrowRight size={15} />
+              </Link>
+            )}
+
+            {!auth && (
+              <Link
+                href="/masuk"
+                aria-current={pathname.startsWith("/masuk") ? "page" : undefined}
+                onClick={() => setMenu(false)}
+              >
+                <LogIn size={17} />
+                Masuk / Daftar
+                <ArrowRight size={15} />
+              </Link>
+            )}
           </nav>
         )}
       </header>
+
       <dialog
         ref={dialog}
         className="search-dialog"

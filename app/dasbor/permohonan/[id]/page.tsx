@@ -15,7 +15,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { findService } from "@/data/catalog";
-import { currentAccount } from "@/lib/assistance/session";
+import { getCurrentAuth } from "@/lib/auth/session";
+import { homePathForAuth } from "@/lib/auth/types";
 import { institutions, riskLevelLabels } from "@/lib/platform/institutions";
 import { ensureLocalPlatformSeed, getCitizenApplicationDetail } from "@/lib/platform/store";
 import ResubmitForm from "@/components/platform/ResubmitForm";
@@ -41,9 +42,10 @@ export default async function CitizenApplicationDetailPage({
   searchParams: Promise<{ terkirim?: string; diperbarui?: string }>;
 }) {
   await ensureLocalPlatformSeed();
-  const [{ id }, query, account] = await Promise.all([params, searchParams, currentAccount()]);
-  if (!account) redirect(`/akun?kembali=${encodeURIComponent(`/dasbor/permohonan/${id}`)}`);
-  if (account.role !== "warga") redirect("/pendampingan");
+  const [{ id }, query, auth] = await Promise.all([params, searchParams, getCurrentAuth()]);
+  if (!auth) redirect(`/akun?kembali=${encodeURIComponent(`/dasbor/permohonan/${id}`)}`);
+  if (auth.role !== "warga") redirect(homePathForAuth(auth));
+  const account = auth;
 
   const detail = getCitizenApplicationDetail(account.id, id);
   if (!detail) notFound();

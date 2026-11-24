@@ -25,11 +25,13 @@ export async function accountAction(_previous: FormState, form: FormData): Promi
   } catch (error) {
     return formError(error, form, ["name", "username"]);
   }
+  revalidatePath("/", "layout");
   redirect(returnPath(form.get("kembali")));
 }
 
 export async function logoutAction() {
   await closeSession();
+  revalidatePath("/", "layout");
   redirect("/akun");
 }
 

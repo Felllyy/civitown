@@ -57,7 +57,51 @@
   flex: none;
 }
 .badgeCompact { display: none; }
+.badgeOwn {
+  background: #1b4b38;
+  border-color: rgba(244, 249, 236, .92);
+  box-shadow: 0 2px 7px rgba(20, 62, 46, .28);
+}
+.badgeOwn i {
+  background: #8ce39b;
+}
+.lockTag {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(110, 124, 115, .14);
+  color: #55665c;
+}
+.pin[data-authorized="true"] {
+  border-color: #2c624c;
+  box-shadow: 0 4px 12px rgba(24, 68, 52, .22), 0 0 0 2px rgba(77, 163, 119, .28);
+}
+.pin[data-locked="true"] {
+  opacity: .74;
+  background: rgba(241, 244, 239, .86);
+  border-color: #c2cbc1;
+  color: #55665d;
+  box-shadow: 0 2px 6px rgba(34, 52, 42, .08);
+}
+.pin[data-locked="true"]:hover,
+.pin[data-locked="true"]:focus-visible,
+.pin[data-locked="true"][aria-pressed="true"] {
+  opacity: .96;
+  background: #3b4b43;
+  border-color: #2f3e37;
+  color: #f4f7f2;
+}
+.pin[data-locked="true"]:hover .lockTag,
+.pin[data-locked="true"]:focus-visible .lockTag,
+.pin[data-locked="true"][aria-pressed="true"] .lockTag {
+  background: rgba(255, 255, 255, .16);
+  color: #edf3ee;
+}
 .pin[data-receded="true"] { opacity: .82; }
+.pin[data-locked="true"][data-receded="true"] { opacity: .62; }
 .pin:hover,.pin:focus-visible { z-index: 3; opacity: 1; background: #183f35; border-color: #153d32; color: white; transform: translate(-50%, calc(-100% - 10px)); box-shadow: 0 6px 14px rgba(24, 63, 53, .26); }
 .pin[aria-pressed="true"] { z-index: 4; opacity: 1; background: #183f35; border-color: #153d32; color: white; box-shadow: 0 5px 14px rgba(24, 63, 53, .28), 0 0 0 3px rgba(255, 249, 232, .72); }
 .pin:focus-visible { outline: 3px solid #b57029; outline-offset: 3px; }
@@ -65,7 +109,8 @@
 .stage[data-scene-state="3d"] .pin[data-visible="false"] { opacity: 0; pointer-events: none; visibility: hidden; }
 @container (max-width: 660px) {
   .pin { height: 26px; padding: 3px; border-radius: 7px; }
-  .pin .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pin .name,
+  .pin .lockTag { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .pin:hover,.pin:focus-visible,.pin[aria-pressed="true"] { padding-right: 8px; }
   .pin:hover .name,.pin:focus-visible .name,.pin[aria-pressed="true"] .name { position: static; width: auto; height: auto; clip-path: none; }
   .badge {

@@ -770,9 +770,104 @@ button.map-north:hover {
   --art-bg: #f3ddc9;
   --art-ink: #7a482f;
 }
+.hero-inline-btn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+}
+.map-status.is-admin-badge {
+  background: rgba(24, 63, 49, .9);
+  border-color: rgba(140, 200, 158, .55);
+  color: #f6faee;
+}
+.map-status.is-admin-badge i {
+  background: #8ee09a;
+}
+.panel-authority-pill {
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: #e3f0e5;
+  border: 1px solid #b8d2be;
+  color: #1c4c37;
+  font-size: 8.5px;
+  font-weight: 750;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  flex: none;
+}
+.building-panel.is-locked-panel {
+  border-color: #c5cec5;
+}
+.panel-locked-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 7px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f5f2e9;
+  border: 1px solid #d7ccb4;
+  color: #5b4827;
+}
+.panel-locked-banner svg {
+  flex: none;
+  margin-top: 2px;
+  color: #8b6830;
+}
+.panel-locked-banner strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 750;
+  color: #4b3a1d;
+}
+.panel-locked-banner p {
+  font-size: 10.5px;
+  line-height: 1.4;
+  margin-top: 2px;
+  color: #5e5034;
+}
+.panel-locked-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 28px;
+  border: 1px solid #cdd4cd;
+  background: #eff2ee;
+  color: #6d7c73;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: not-allowed;
+}
+.own-building-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid #bfd0bd;
+  background: #e5efe1;
+  color: #1c4636;
+  font-size: 10.5px;
+  font-weight: 680;
+  transition: background .15s ease;
+}
+.own-building-shortcut:hover {
+  background: #d6e6d1;
+}
 .feature-pangan {
   --art-bg: #d7e4e7;
   --art-ink: #365862;
+}
+.feature-halal {
+  --art-bg: #d7e7e2;
+  --art-ink: #345c53;
+}
+.feature-informasi {
+  --art-bg: #ebe1cc;
+  --art-ink: #6a5429;
 }
 .card-art img {
   position: absolute;
@@ -1034,7 +1129,8 @@ button.map-north:hover {
   .bar-right {
     gap: 0;
   }
-  .interaction-tip {
+  .interaction-tip,
+  .own-building-shortcut {
     display: none;
   }
   .plan-trigger {

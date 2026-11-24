@@ -15,6 +15,9 @@ import {
   Expand,
   FileCheck2,
   Hand,
+  Landmark,
+  LayoutDashboard,
+  Lock,
   Map,
   MapPin,
   Minus,
@@ -30,7 +33,12 @@ import {
 import Village from "@/components/world/Village";
 import { locationIds, locations, type Atmosphere } from "@/components/world/locations";
 import { buildings, findService, services, type BuildingId } from "@/data/catalog";
-import { institutionByBuilding } from "@/lib/platform/institutions";
+import {
+  canManageBuilding,
+  isBuildingLockedForAuth,
+  type AuthIdentity,
+} from "@/lib/auth/types";
+import { institutionByBuilding, institutions } from "@/lib/platform/institutions";
 import type { BuildingMapStat } from "@/lib/platform/store";
 import LocationMenu from "./LocationMenu";
 
@@ -39,15 +47,26 @@ function isBuilding(id: string | null): id is BuildingId {
 }
 
 export default function Explorer({
+  auth,
   initialLocation,
   initialStats,
 }: {
+  auth: AuthIdentity;
   initialLocation: string | null;
   initialStats?: Record<BuildingId, BuildingMapStat>;
 }) {
-  const [selected, setSelected] = useState<BuildingId | null>(
-    isBuilding(initialLocation) ? initialLocation : null,
-  );
+  const isAdminScoped = auth.role === "admin_instansi";
+  const isSuperAdmin = auth.role === "super_admin";
+  const authorizedBuildingId = isAdminScoped ? auth.managedBuildingId : null;
+  const ownInstitution =
+    isAdminScoped && auth.institutionId ? institutions[auth.institutionId] : null;
+
+  // Automatically focus an institution admin's camera onto their own building on entry
+  const defaultSelected: BuildingId | null = isBuilding(initialLocation)
+    ? initialLocation
+    : authorizedBuildingId;
+
+  const [selected, setSelected] = useState<BuildingId | null>(defaultSelected);
   const [stats, setStats] = useState<Record<BuildingId, BuildingMapStat> | undefined>(initialStats);
   const [showMap, setShowMap] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -60,21 +79,21 @@ export default function Explorer({
   const hero = useRef<HTMLElement>(null);
   const denah = useRef<HTMLButtonElement>(null);
   const mapMenu = useRef<HTMLDivElement>(null);
+
   const item = services.find((s) => s.id === selected);
   const selectedInstitution = selected ? institutionByBuilding[selected] : null;
   const selectedStat = selected ? stats?.[selected] : undefined;
+  const isSelectedLocked = Boolean(selected && isBuildingLockedForAuth(auth, selected));
+  const canManageSelected = Boolean(selected && canManageBuilding(auth, selected));
   const institutionServices = selectedInstitution
     ? selectedInstitution.serviceIds
         .map((id) => findService(id))
         .filter((s): s is NonNullable<typeof s> => Boolean(s))
     : [];
   const selectedIndex = selected ? locationIds.indexOf(selected) : -1;
-  const ready = useCallback(
-    (value?: "3d" | "2d") => setMode(value ?? "3d"),
-    [],
-  );
+  const ready = useCallback((value?: "3d" | "2d") => setMode(value ?? "3d"), []);
 
-  // Refresh dynamic notification counters when returning to the tab
+  // Refresh role-scoped notification counters when returning to the tab
   useEffect(() => {
     let active = true;
     async function refreshStats() {
@@ -87,7 +106,9 @@ export default function Explorer({
         // Keep last known counters silently on transient network issues
       }
     }
-    const onFocus = () => { void refreshStats(); };
+    const onFocus = () => {
+      void refreshStats();
+    };
     window.addEventListener("focus", onFocus);
     return () => {
       active = false;
@@ -105,12 +126,15 @@ export default function Explorer({
     window.history.replaceState(window.history.state, "", url);
   }, []);
 
-  const stepLocation = useCallback((delta: number) => {
-    if (!selected) return;
-    const current = locationIds.indexOf(selected);
-    const next = locationIds[(current + delta + locationIds.length) % locationIds.length];
-    choose(next);
-  }, [selected, choose]);
+  const stepLocation = useCallback(
+    (delta: number) => {
+      if (!selected) return;
+      const current = locationIds.indexOf(selected);
+      const next = locationIds[(current + delta + locationIds.length) % locationIds.length];
+      choose(next);
+    },
+    [selected, choose],
+  );
 
   function camera(kind: "in" | "out" | "reset" | "north") {
     if (kind === "reset") choose(null);
@@ -140,7 +164,12 @@ export default function Explorer({
     function onKeyDown(event: KeyboardEvent) {
       if (document.querySelector("dialog[open]")) return;
       const target = event.target as HTMLElement | null;
-      const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
+      const typing =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
       if (event.key === "Escape") {
         if (showMap) {
           setShowMap(false);
@@ -190,6 +219,19 @@ export default function Explorer({
     };
   }, [expanded]);
 
+  const statusText =
+    mode === null
+      ? "MEMUAT DESA"
+      : isAdminScoped && ownInstitution
+        ? `ADMIN ${ownInstitution.code} · ${mode === "2d" ? "PETA" : atmosphere === "senja" ? "SENJA" : "WORKSPACE 3D"}`
+        : isSuperAdmin
+          ? `SUPER ADMIN · ${mode === "2d" ? "PETA 5 INSTANSI" : atmosphere === "senja" ? "SENJA" : "5 INSTANSI"}`
+          : mode === "2d"
+            ? "PETA ILUSTRASI"
+            : atmosphere === "senja"
+              ? "DESA · SENJA"
+              : "DESA INTERAKTIF";
+
   return (
     <section
       className={
@@ -198,6 +240,8 @@ export default function Explorer({
         (item ? " has-selection" : "")
       }
       data-atmosphere={mode === "3d" ? atmosphere : "siang"}
+      data-user-role={auth.role}
+      data-user-institution={auth.institutionId ?? ""}
       ref={hero}
       aria-label="Jelajahi desa Civitown"
       id="desa"
@@ -205,38 +249,107 @@ export default function Explorer({
       <div className="explorer-stage">
         <div className="contours" aria-hidden="true" />
         <div className="hero-copy">
-          <div className="atlas-kicker">
-            <span />
-            ATLAS LAYANAN UMKM
-          </div>
-          <h1>
-            Jelajahi Desa
-            <br />
-            <em>Civitown.</em>
-          </h1>
-          <p>
-            Temukan panduan perizinan, pengajuan layanan usaha, dan pendampingan
-            instansi di satu desa digital interaktif.
-          </p>
-          <div className="hero-actions">
-            <button
-              className="primary-action"
-              onClick={() => {
-                setShowMap(true);
-                if (window.matchMedia("(max-width: 760px)").matches)
-                  denah.current?.scrollIntoView({ block: "nearest" });
-              }}
-            >
-              <Compass size={17} />
-              Mulai jelajah
-              <ArrowRight size={16} />
-            </button>
-            <Link className="hero-text-link" href="/layanan">
-              Lihat direktori
-              <ArrowUpRight size={15} />
-            </Link>
-          </div>
+          {isAdminScoped && ownInstitution ? (
+            <>
+              <div className="atlas-kicker">
+                <span />
+                WORKSPACE 3D · {ownInstitution.code}
+              </div>
+              <h1>
+                Gedung
+                <br />
+                <em>{ownInstitution.shortName}.</em>
+              </h1>
+              <p>
+                Aktif sebagai <strong>{auth.name}</strong> ({auth.title}). Gedung instansi Anda
+                disorot penuh; gedung lain tampil read-only sesuai kewenangan.
+              </p>
+              <div className="hero-actions">
+                <Link className="primary-action" href={`/admin/${ownInstitution.id}`}>
+                  <Landmark size={16} />
+                  Dasbor {ownInstitution.shortName}
+                  <ArrowRight size={15} />
+                </Link>
+                {authorizedBuildingId && (
+                  <button
+                    type="button"
+                    className="hero-text-link hero-inline-btn"
+                    onClick={() => choose(authorizedBuildingId)}
+                  >
+                    Fokus gedung Anda
+                    <ArrowUpRight size={15} />
+                  </button>
+                )}
+              </div>
+            </>
+          ) : isSuperAdmin ? (
+            <>
+              <div className="atlas-kicker">
+                <span />
+                SUPER ADMIN · KENDALI LINTAS INSTANSI
+              </div>
+              <h1>
+                Pantau Desa
+                <br />
+                <em>Civitown.</em>
+              </h1>
+              <p>
+                Akses pengawasan menyeluruh untuk 5 instansi pemerintah, pemantauan antrean
+                permohonan, dan kendali gedung secara real-time.
+              </p>
+              <div className="hero-actions">
+                <Link className="primary-action" href="/admin/super">
+                  <ShieldCheck size={16} />
+                  Dasbor Super Admin
+                  <ArrowRight size={15} />
+                </Link>
+                <button
+                  type="button"
+                  className="hero-text-link hero-inline-btn"
+                  onClick={() => setShowMap(true)}
+                >
+                  Pilih gedung 3D
+                  <ArrowUpRight size={15} />
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="atlas-kicker">
+                <span />
+                ATLAS LAYANAN UMKM
+              </div>
+              <h1>
+                Jelajahi Desa
+                <br />
+                <em>Civitown.</em>
+              </h1>
+              <p>
+                Temukan panduan perizinan, pengajuan layanan usaha, dan pendampingan
+                instansi di satu desa digital interaktif.
+              </p>
+              <div className="hero-actions">
+                <button
+                  className="primary-action"
+                  onClick={() => {
+                    setShowMap(true);
+                    if (window.matchMedia("(max-width: 760px)").matches)
+                      denah.current?.scrollIntoView({ block: "nearest" });
+                  }}
+                >
+                  <Compass size={17} />
+                  Mulai jelajah
+                  <ArrowRight size={16} />
+                </button>
+                <Link className="hero-text-link" href="/layanan">
+                  Lihat direktori
+                  <ArrowUpRight size={15} />
+                </Link>
+              </div>
+            </>
+          )}
         </div>
+
         <div className="world-frame">
           <Village
             selected={selected}
@@ -244,16 +357,22 @@ export default function Explorer({
             command={command}
             atmosphere={atmosphere}
             stats={stats}
+            authorizedBuildingId={authorizedBuildingId}
+            isAdminScoped={isAdminScoped}
+            isSuperAdmin={isSuperAdmin}
             onReady={ready}
           />
-          <div className={"map-status" + (mode === null ? " is-loading" : mode === "3d" ? " is-live" : "")}>
+          <div
+            className={
+              "map-status" +
+              (mode === null ? " is-loading" : mode === "3d" ? " is-live" : "") +
+              (isAdminScoped || isSuperAdmin ? " is-admin-badge" : "")
+            }
+          >
             <i />
-            {mode === "2d"
-              ? "PETA ILUSTRASI"
-              : mode === "3d"
-                ? atmosphere === "senja" ? "DESA · SENJA" : "DESA INTERAKTIF"
-                : "MEMUAT DESA"}
+            {statusText}
           </div>
+
           {mode === "3d" ? (
             <button
               type="button"
@@ -287,6 +406,7 @@ export default function Explorer({
               </svg>
             </div>
           )}
+
           <div className="map-tools">
             {mode === "3d" && (
               <>
@@ -335,17 +455,31 @@ export default function Explorer({
             </button>
           </div>
         </div>
+
         {item && selected && selectedInstitution && (
-          <article key={selected} className="building-panel" aria-live="polite">
+          <article
+            key={selected}
+            className={"building-panel" + (isSelectedLocked ? " is-locked-panel" : "")}
+            data-building-panel={selected}
+            data-locked={isSelectedLocked ? "true" : "false"}
+            aria-live="polite"
+          >
             <div className="panel-top">
               <span className="panel-badge-row">
                 <span
                   className="panel-number"
-                  style={{ backgroundColor: locations[selected].ink }}
+                  style={{
+                    backgroundColor: isSelectedLocked ? "#748279" : locations[selected].ink,
+                  }}
                 >
-                  {locations[selected].number}
+                  {isSelectedLocked ? <Lock size={11} aria-hidden="true" /> : locations[selected].number}
                 </span>
                 <span>{selectedInstitution.shortName}</span>
+                {canManageSelected && (
+                  <span className="panel-authority-pill">
+                    {isSuperAdmin ? "Super Admin" : "Instansi Anda"}
+                  </span>
+                )}
               </span>
               <button
                 aria-label="Tutup informasi bangunan"
@@ -354,6 +488,7 @@ export default function Explorer({
                 <X size={17} />
               </button>
             </div>
+
             <div className="panel-header-row">
               <div>
                 <h2>{buildings[selected].name}</h2>
@@ -367,22 +502,55 @@ export default function Explorer({
                 alt=""
               />
             </div>
+
+            {isSelectedLocked && ownInstitution && (
+              <div className="panel-locked-banner" role="status" data-locked-notice="true">
+                <Lock size={14} aria-hidden="true" />
+                <div>
+                  <strong>Di Luar Kewenangan Instansi</strong>
+                  <p>
+                    Anda masuk sebagai Admin {ownInstitution.shortName}. Gedung{" "}
+                    {selectedInstitution.shortName} hanya menampilkan informasi publik (read-only)
+                    dan fitur pengelolaannya dinonaktifkan.
+                  </p>
+                </div>
+              </div>
+            )}
+
             <p className="panel-desc">{selectedInstitution.description}</p>
 
-            <div className="panel-metrics" aria-label="Ringkasan antrean instansi">
-              <div>
-                <strong>{String(selectedStat?.pendingApplications ?? 0).padStart(2, "0")}</strong>
-                <span>Permohonan menunggu</span>
+            {/* Operational metrics: ONLY shown to authorized institution admin or super admin */}
+            {canManageSelected && (
+              <div className="panel-metrics" aria-label="Ringkasan antrean instansi">
+                <div>
+                  <strong>{String(selectedStat?.pendingApplications ?? 0).padStart(2, "0")}</strong>
+                  <span>Permohonan menunggu</span>
+                </div>
+                <div>
+                  <strong>{String(selectedStat?.documentsToReview ?? 0).padStart(2, "0")}</strong>
+                  <span>Berkas perlu verifikasi</span>
+                </div>
               </div>
-              <div>
-                <strong>{String(selectedStat?.documentsToReview ?? 0).padStart(2, "0")}</strong>
-                <span>Berkas perlu verifikasi</span>
+            )}
+
+            {/* Citizen's own active submission metrics (if any) */}
+            {auth.role === "warga" && selectedStat && selectedStat.totalApplications > 0 && (
+              <div className="panel-metrics" aria-label="Status pengajuan Anda di instansi ini">
+                <div>
+                  <strong>{String(selectedStat.pendingApplications).padStart(2, "0")}</strong>
+                  <span>Ajuan Anda aktif</span>
+                </div>
+                <div>
+                  <strong>{String(selectedStat.totalApplications).padStart(2, "0")}</strong>
+                  <span>Total ajuan Anda</span>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="panel-services-list">
               <span className="panel-sublabel">
-                <FileCheck2 size={12} /> Layanan tersedia
+                <FileCheck2 size={12} />{" "}
+                {isSelectedLocked ? "Informasi layanan publik" : "Layanan tersedia"}
               </span>
               <div className="panel-service-chips">
                 {institutionServices.map((svc) => (
@@ -407,18 +575,71 @@ export default function Explorer({
               </p>
             </details>
 
+            {/* Role-Aware Action Buttons */}
             <div className="panel-actions">
-              <Link className="primary-action" href={item.actions.guide}>
-                Buka panduan
-                <ArrowRight size={15} />
-              </Link>
-              <Link
-                className="panel-admin-btn"
-                href={`/admin/${selectedInstitution.id}/login`}
-              >
-                <ShieldCheck size={14} />
-                ADMIN LOGIN
-              </Link>
+              {isSelectedLocked && ownInstitution && authorizedBuildingId ? (
+                <>
+                  <button
+                    type="button"
+                    className="panel-locked-btn"
+                    disabled
+                    aria-disabled="true"
+                    title={`Fitur pengelolaan ${selectedInstitution.shortName} berada di luar kewenangan Admin ${ownInstitution.shortName}`}
+                  >
+                    <Lock size={13} aria-hidden="true" />
+                    Kelola Terkunci
+                  </button>
+                  <button
+                    type="button"
+                    className="primary-action"
+                    onClick={() => choose(authorizedBuildingId)}
+                  >
+                    Ke {buildings[authorizedBuildingId].name}
+                    <ArrowRight size={14} />
+                  </button>
+                </>
+              ) : canManageSelected ? (
+                <>
+                  <Link
+                    className="primary-action"
+                    href={`/admin/${selectedInstitution.id}`}
+                  >
+                    <ShieldCheck size={14} />
+                    {isSuperAdmin
+                      ? `Kelola ${selectedInstitution.shortName}`
+                      : `Dasbor ${selectedInstitution.shortName}`}
+                    <ArrowRight size={14} />
+                  </Link>
+                  <Link
+                    className="panel-admin-btn"
+                    href={
+                      isSuperAdmin
+                        ? "/admin/super"
+                        : `/admin/${selectedInstitution.id}?status=diajukan`
+                    }
+                  >
+                    {isSuperAdmin ? "Super Admin" : "Antrean Masuk"}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link className="primary-action" href={item.actions.guide}>
+                    Buka panduan
+                    <ArrowRight size={15} />
+                  </Link>
+                  {auth.role === "warga" && (
+                    <Link className="panel-admin-btn" href="/dasbor">
+                      <LayoutDashboard size={13} />
+                      Dasbor UMKM
+                    </Link>
+                  )}
+                  {auth.role === "petugas" && (
+                    <Link className="panel-admin-btn" href="/pendampingan">
+                      Meja Petugas
+                    </Link>
+                  )}
+                </>
+              )}
             </div>
 
             <div className="panel-footer">
@@ -435,7 +656,9 @@ export default function Explorer({
                 >
                   <ChevronLeft size={14} />
                 </button>
-                <span>{selectedIndex + 1}/{locationIds.length}</span>
+                <span>
+                  {selectedIndex + 1}/{locationIds.length}
+                </span>
                 <button
                   type="button"
                   aria-label="Lokasi berikutnya"
@@ -448,10 +671,13 @@ export default function Explorer({
             </div>
           </article>
         )}
+
         {showMap && (
           <div ref={mapMenu} className="map-menu-wrap">
             <LocationMenu
               selected={selected}
+              authorizedBuildingId={authorizedBuildingId}
+              isAdminScoped={isAdminScoped}
               onSelect={choose}
               onClose={() => {
                 setShowMap(false);
@@ -461,6 +687,7 @@ export default function Explorer({
           </div>
         )}
       </div>
+
       <div className="map-bar">
         <div className="map-address">
           <MapPin size={15} />
@@ -468,19 +695,43 @@ export default function Explorer({
           <span className="tiny-divider" />
           {item ? (
             <span className="map-active-loc">
-              <i style={{ backgroundColor: locations[item.buildingId].ink }} />
+              <i
+                style={{
+                  backgroundColor: isSelectedLocked
+                    ? "#748279"
+                    : locations[item.buildingId].ink,
+                }}
+              />
               {item.buildingName}
+              {isSelectedLocked ? " (Terkunci)" : ""}
+            </span>
+          ) : isAdminScoped && ownInstitution ? (
+            <span className="map-active-loc">
+              <i style={{ backgroundColor: ownInstitution.color }} />
+              Workspace {ownInstitution.shortName}
             </span>
           ) : (
             <span>5 lokasi layanan</span>
           )}
         </div>
         <div className="bar-right">
+          {isAdminScoped && ownInstitution && authorizedBuildingId && selected !== authorizedBuildingId && (
+            <button
+              type="button"
+              className="own-building-shortcut"
+              onClick={() => choose(authorizedBuildingId)}
+            >
+              <Landmark size={13} />
+              Fokus {ownInstitution.shortName}
+            </button>
+          )}
           <span className="interaction-tip">
             {mode === "3d" ? <Hand size={14} /> : <Check size={14} />}{" "}
-            {mode === "3d"
-              ? "Seret untuk memutar · Klik bangunan"
-              : "Pilih bangunan untuk melihat layanan"}
+            {isAdminScoped
+              ? "Seret untuk memutar · Gedung Anda disorot penuh"
+              : mode === "3d"
+                ? "Seret untuk memutar · Klik bangunan"
+                : "Pilih bangunan untuk melihat layanan"}
           </span>
           <button
             className="plan-trigger"

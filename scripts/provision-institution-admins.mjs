@@ -1,5 +1,5 @@
 import { institutionList } from "../lib/platform/institutions.ts";
-import { provisionInstitutionAdmin } from "../lib/platform/store.ts";
+import { provisionInstitutionAdmin, provisionSuperAdmin } from "../lib/platform/store.ts";
 
 const password = process.env.CIVITOWN_ADMIN_BOOTSTRAP_PASSWORD;
 if (!password) {
@@ -17,3 +17,12 @@ for (const inst of institutionList) {
   );
   console.log(`Admin siap: ${inst.shortName} -> ${inst.defaultAdminUsername}`);
 }
+
+const superPassword = process.env.CIVITOWN_SUPER_ADMIN_PASSWORD || password;
+await provisionSuperAdmin(
+  "superadmin",
+  superPassword,
+  "Koordinator Utama CIVITOWN",
+  "Super Administrator Lintas Instansi",
+);
+console.log("Super Admin siap -> superadmin");
