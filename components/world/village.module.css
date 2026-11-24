@@ -30,6 +30,33 @@
 .pin::after { content: ""; position: absolute; top: calc(100% - 1px); left: 50%; height: 8px; width: 1.5px; background: #677d68; transform: translateX(-50%); }
 .pin::before { content: ""; position: absolute; top: calc(100% + 5px); left: 50%; height: 6px; width: 6px; border-radius: 50%; background: var(--pin-color, #466d54); border: 1.5px solid #fff9e9; transform: translateX(-50%); box-shadow: 0 1px 3px rgba(24, 52, 38, .28); }
 .number { background: var(--pin-color); color: #fff; display: grid; place-items: center; height: 17px; min-width: 19px; padding: 0 3px; border-radius: 5px; font: 650 9px/1 ui-monospace, monospace; }
+.badge {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 6px;
+  border-radius: 99px;
+  background: #a54e2c;
+  color: #fffdf5;
+  border: 1px solid rgba(255, 250, 236, .9);
+  font: 700 8.5px/1.1 var(--font-sans, system-ui, sans-serif);
+  letter-spacing: .02em;
+  box-shadow: 0 2px 6px rgba(84, 34, 16, .24);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.badge i {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: #ffe09a;
+  flex: none;
+}
+.badgeCompact { display: none; }
 .pin[data-receded="true"] { opacity: .82; }
 .pin:hover,.pin:focus-visible { z-index: 3; opacity: 1; background: #183f35; border-color: #153d32; color: white; transform: translate(-50%, calc(-100% - 10px)); box-shadow: 0 6px 14px rgba(24, 63, 53, .26); }
 .pin[aria-pressed="true"] { z-index: 4; opacity: 1; background: #183f35; border-color: #153d32; color: white; box-shadow: 0 5px 14px rgba(24, 63, 53, .28), 0 0 0 3px rgba(255, 249, 232, .72); }
@@ -41,6 +68,20 @@
   .pin .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .pin:hover,.pin:focus-visible,.pin[aria-pressed="true"] { padding-right: 8px; }
   .pin:hover .name,.pin:focus-visible .name,.pin[aria-pressed="true"] .name { position: static; width: auto; height: auto; clip-path: none; }
+  .badge {
+    bottom: auto;
+    left: auto;
+    top: -7px;
+    right: -7px;
+    transform: none;
+    padding: 0 4px;
+    min-width: 16px;
+    height: 15px;
+    justify-content: center;
+    font-size: 8.5px;
+  }
+  .badge i, .badgeText { display: none; }
+  .badgeCompact { display: inline; }
 }
 @container (max-aspect-ratio: 3/2) {
   .poster { background-image: url("/world/compact.webp"); }

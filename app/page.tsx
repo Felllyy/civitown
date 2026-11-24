@@ -12,8 +12,12 @@ import {
   Wheat,
 } from "lucide-react";
 import { services } from "@/data/catalog";
+import { ensureLocalPlatformSeed, getBuildingMapStats } from "@/lib/platform/store";
 import Explorer from "@/components/home/Explorer";
 import "./home.css";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 const featured = [
   {
@@ -41,7 +45,11 @@ export default async function Home({
 }: {
   searchParams: Promise<{ lokasi?: string | string[] }>;
 }) {
-  const query = await searchParams;
+  await ensureLocalPlatformSeed();
+  const [query, initialStats] = await Promise.all([
+    searchParams,
+    Promise.resolve(getBuildingMapStats()),
+  ]);
   const initialLocation =
     typeof query.lokasi === "string" ? query.lokasi : null;
   return (
@@ -49,6 +57,7 @@ export default async function Home({
       <Explorer
         key={initialLocation ?? "home"}
         initialLocation={initialLocation}
+        initialStats={initialStats}
       />
       <section className="featured-section" aria-labelledby="featured-title">
         <div className="section-intro">

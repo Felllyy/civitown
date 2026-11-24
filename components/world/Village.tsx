@@ -46,17 +46,35 @@ export default function Village(props: VillageProps) {
       {locationIds.map((id) => {
         const [x, y] = poster.overview[id];
         const [mx, my] = poster.compact[id];
+        const stat = props.stats?.[id];
+        const hasPending = Boolean(stat && (stat.pendingApplications > 0 || stat.documentsToReview > 0));
+        const badgeTitle = stat
+          ? `${stat.shortName} — ${String(stat.pendingApplications).padStart(2, "0")} Permohonan Menunggu · ${String(stat.documentsToReview).padStart(2, "0")} Berkas Verifikasi`
+          : buildings[id].name;
         return <button
           type="button" key={id} className={styles.pin}
           aria-label={buildings[id].name} aria-pressed={props.selected === id}
-          data-building={id} ref={(node) => { pins.current[id] = node; }}
+          title={badgeTitle}
+          data-building={id}
+          data-pending-count={stat?.pendingApplications ?? 0}
+          ref={(node) => { pins.current[id] = node; }}
           style={{
             "--pin-color": locations[id].ink,
             "--poster-x": x - .5, "--poster-y": y - .5,
             "--compact-x": mx - .5, "--compact-y": my - .5,
           } as CSSProperties}
           onClick={() => props.onSelect(id)}
-        ><span className={styles.number}>{locations[id].number}</span><span className={styles.name}>{buildings[id].name}</span></button>;
+        >
+          {hasPending && stat && (
+            <span className={styles.badge} aria-hidden="true">
+              <i />
+              <span className={styles.badgeText}>{stat.badgeText}</span>
+              <span className={styles.badgeCompact}>{stat.pendingApplications || stat.documentsToReview}</span>
+            </span>
+          )}
+          <span className={styles.number}>{locations[id].number}</span>
+          <span className={styles.name}>{buildings[id].name}</span>
+        </button>;
       })}
     </div>
   </div>;

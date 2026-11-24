@@ -470,14 +470,14 @@ button.map-north:hover {
 }
 .building-panel {
   position: absolute;
-  left: clamp(20px, 3.5vw, 55px);
+  left: clamp(14px, 1.8vw, 24px);
   top: 50%;
   transform: translateY(-50%);
   z-index: 5;
-  width: clamp(280px, 26.5vw, 362px);
-  max-height: calc(100% - 28px);
+  width: clamp(286px, 27.5vw, 376px);
+  max-height: calc(100% - 18px);
   overflow-y: auto;
-  padding: 16px 20px 15px;
+  padding: 12px 15px 11px;
   animation: panelEnter .26s cubic-bezier(.22, 1, .36, 1) both;
 }
 .has-selection .hero-copy {
@@ -511,45 +511,137 @@ button.map-north:hover {
   letter-spacing: 0;
   flex: none;
 }
-.building-thumb {
-  object-fit: contain;
-  height: 64px;
-  width: 100%;
-  margin: 4px 0 2px;
-}
-.building-panel h2 {
-  font: 35px/1 var(--font-display);
-  margin: 3px 0 8px;
-}
-.building-panel > p {
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.45;
-}
-.building-panel .panel-service {
+.panel-header-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  border-top: 1px solid var(--line);
-  padding-top: 9px;
-  margin: 9px 0 8px;
+  margin-top: 4px;
+}
+.panel-inst-name {
+  font-size: 10.5px;
   font-weight: 600;
-  color: var(--ink);
+  color: #466151;
+  line-height: 1.25;
+}
+.building-thumb {
+  object-fit: contain;
+  height: 46px;
+  width: 68px;
+  flex: none;
+  margin: 0;
+}
+.building-panel h2 {
+  font: 27px/1.02 var(--font-display);
+  margin: 0 0 2px;
+}
+.panel-desc {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.4;
+  margin-top: 5px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.panel-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 8px 0 7px;
+}
+.panel-metrics > div {
+  background: #f1f5ea;
+  border: 1px solid #d5e0cd;
+  border-radius: 9px;
+  padding: 6px 9px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.panel-metrics strong {
+  font: 700 15px/1 ui-monospace, monospace;
+  color: #193e30;
+  flex: none;
+}
+.panel-metrics span {
+  font-size: 10px;
+  color: #4f6356;
+  line-height: 1.2;
+}
+.panel-services-list {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  margin: 6px 0;
+}
+.panel-sublabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #4c6454;
+  margin-bottom: 5px;
+}
+.panel-service-chips {
+  display: grid;
+  gap: 4px;
+}
+.panel-service-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid #d6dfd0;
+  background: #fffefa;
+  font-size: 11px;
+  font-weight: 600;
+  color: #1b3d30;
+  transition: background .15s ease, border-color .15s ease;
+}
+.panel-service-chip:hover {
+  background: #ecf2e5;
+  border-color: #aebfa9;
 }
 .panel-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px 13px;
+  gap: 7px;
 }
 .building-panel .primary-action {
-  min-height: 36px;
-  padding: 8px 13px;
-  font-size: 12px;
-}
-.panel-source {
+  min-height: 32px;
+  padding: 6px 11px;
   font-size: 11.5px;
-  margin-left: 0;
+}
+.panel-admin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 28px;
+  border: 1px solid #b8c6b3;
+  background: #eef3e7;
+  color: #1c4233;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .04em;
+  transition: background .16s ease, border-color .16s ease;
+}
+.panel-admin-btn:hover {
+  background: #dfead7;
+  border-color: #8ea58b;
+}
+.panel-prep summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 .panel-footer {
   display: flex;
@@ -557,8 +649,8 @@ button.map-north:hover {
   justify-content: space-between;
   gap: 10px;
   border-top: 1px solid #e4e9de;
-  margin-top: 11px;
-  padding-top: 9px;
+  margin-top: 8px;
+  padding-top: 7px;
 }
 .overview-link {
   display: inline-flex;
@@ -1126,8 +1218,8 @@ button.map-north:hover {
   }
 }
 .panel-prep {
-  margin: 9px 0 12px;
-  font-size: 12px;
+  margin: 6px 0 8px;
+  font-size: 11.5px;
   color: #465c4c;
 }
 .panel-prep summary {

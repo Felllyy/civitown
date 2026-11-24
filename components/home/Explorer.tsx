@@ -7,19 +7,21 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  BookOpen,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Compass,
   Expand,
+  FileCheck2,
   Hand,
   Map,
   MapPin,
   Minus,
+  Phone,
   Plus,
   RotateCcw,
+  ShieldCheck,
   Shrink,
   Sun,
   Sunset,
@@ -27,16 +29,10 @@ import {
 } from "lucide-react";
 import Village from "@/components/world/Village";
 import { locationIds, locations, type Atmosphere } from "@/components/world/locations";
-import { buildings, services, type BuildingId } from "@/data/catalog";
+import { buildings, findService, services, type BuildingId } from "@/data/catalog";
+import { institutionByBuilding } from "@/lib/platform/institutions";
+import type { BuildingMapStat } from "@/lib/platform/store";
 import LocationMenu from "./LocationMenu";
-
-const panelAgencies: Record<BuildingId, string> = {
-  perizinan: "DPMPTSP · OSS",
-  umkm: "Dinas Koperasi & UKM",
-  pangan: "Dinas Kesehatan · BPOM",
-  halal: "BPJPH · SIHALAL",
-  informasi: "BKPM · OSS Nasional",
-};
 
 function isBuilding(id: string | null): id is BuildingId {
   return id !== null && Object.hasOwn(buildings, id);
@@ -44,12 +40,15 @@ function isBuilding(id: string | null): id is BuildingId {
 
 export default function Explorer({
   initialLocation,
+  initialStats,
 }: {
   initialLocation: string | null;
+  initialStats?: Record<BuildingId, BuildingMapStat>;
 }) {
   const [selected, setSelected] = useState<BuildingId | null>(
     isBuilding(initialLocation) ? initialLocation : null,
   );
+  const [stats, setStats] = useState<Record<BuildingId, BuildingMapStat> | undefined>(initialStats);
   const [showMap, setShowMap] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [mode, setMode] = useState<"3d" | "2d" | null>(null);
@@ -62,11 +61,39 @@ export default function Explorer({
   const denah = useRef<HTMLButtonElement>(null);
   const mapMenu = useRef<HTMLDivElement>(null);
   const item = services.find((s) => s.id === selected);
+  const selectedInstitution = selected ? institutionByBuilding[selected] : null;
+  const selectedStat = selected ? stats?.[selected] : undefined;
+  const institutionServices = selectedInstitution
+    ? selectedInstitution.serviceIds
+        .map((id) => findService(id))
+        .filter((s): s is NonNullable<typeof s> => Boolean(s))
+    : [];
   const selectedIndex = selected ? locationIds.indexOf(selected) : -1;
   const ready = useCallback(
     (value?: "3d" | "2d") => setMode(value ?? "3d"),
     [],
   );
+
+  // Refresh dynamic notification counters when returning to the tab
+  useEffect(() => {
+    let active = true;
+    async function refreshStats() {
+      try {
+        const res = await fetch("/api/map-stats", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as { stats?: Record<BuildingId, BuildingMapStat> };
+        if (active && data.stats) setStats(data.stats);
+      } catch {
+        // Keep last known counters silently on transient network issues
+      }
+    }
+    const onFocus = () => { void refreshStats(); };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
 
   const choose = useCallback((id: string | null) => {
     if (id !== null && !isBuilding(id)) return;
@@ -188,8 +215,8 @@ export default function Explorer({
             <em>Civitown.</em>
           </h1>
           <p>
-            Temukan panduan perizinan dan pendampingan usaha di satu desa
-            digital interaktif.
+            Temukan panduan perizinan, pengajuan layanan usaha, dan pendampingan
+            instansi di satu desa digital interaktif.
           </p>
           <div className="hero-actions">
             <button
@@ -216,6 +243,7 @@ export default function Explorer({
             onSelect={choose}
             command={command}
             atmosphere={atmosphere}
+            stats={stats}
             onReady={ready}
           />
           <div className={"map-status" + (mode === null ? " is-loading" : mode === "3d" ? " is-live" : "")}>
@@ -307,17 +335,17 @@ export default function Explorer({
             </button>
           </div>
         </div>
-        {item && (
-          <article key={item.id} className="building-panel" aria-live="polite">
+        {item && selected && selectedInstitution && (
+          <article key={selected} className="building-panel" aria-live="polite">
             <div className="panel-top">
               <span className="panel-badge-row">
                 <span
                   className="panel-number"
-                  style={{ backgroundColor: locations[item.buildingId].ink }}
+                  style={{ backgroundColor: locations[selected].ink }}
                 >
-                  {locations[item.buildingId].number}
+                  {locations[selected].number}
                 </span>
-                <span>{panelAgencies[item.buildingId]}</span>
+                <span>{selectedInstitution.shortName}</span>
               </span>
               <button
                 aria-label="Tutup informasi bangunan"
@@ -326,38 +354,73 @@ export default function Explorer({
                 <X size={17} />
               </button>
             </div>
-            <Image
-              className="building-thumb"
-              src={"/world/" + item.id + ".webp"}
-              width={138}
-              height={94}
-              alt=""
-            />
-            <h2>{item.buildingName}</h2>
-            <p>{buildings[item.buildingId].purpose}</p>
-            <p className="panel-service">
-              <BookOpen size={15} />
-              {item.title}
-            </p>
+            <div className="panel-header-row">
+              <div>
+                <h2>{buildings[selected].name}</h2>
+                <p className="panel-inst-name">{selectedInstitution.name}</p>
+              </div>
+              <Image
+                className="building-thumb"
+                src={"/world/" + selected + ".webp"}
+                width={108}
+                height={74}
+                alt=""
+              />
+            </div>
+            <p className="panel-desc">{selectedInstitution.description}</p>
+
+            <div className="panel-metrics" aria-label="Ringkasan antrean instansi">
+              <div>
+                <strong>{String(selectedStat?.pendingApplications ?? 0).padStart(2, "0")}</strong>
+                <span>Permohonan menunggu</span>
+              </div>
+              <div>
+                <strong>{String(selectedStat?.documentsToReview ?? 0).padStart(2, "0")}</strong>
+                <span>Berkas perlu verifikasi</span>
+              </div>
+            </div>
+
+            <div className="panel-services-list">
+              <span className="panel-sublabel">
+                <FileCheck2 size={12} /> Layanan tersedia
+              </span>
+              <div className="panel-service-chips">
+                {institutionServices.map((svc) => (
+                  <Link key={svc.id} href={svc.actions.guide} className="panel-service-chip">
+                    <span>{svc.title}</span>
+                    <ArrowRight size={12} />
+                  </Link>
+                ))}
+              </div>
+            </div>
+
             <details className="panel-prep">
-              <summary>{item.preparationTitle}</summary>
-              <p>{item.requirements[0]}</p>
+              <summary>
+                <Phone size={12} /> Kontak & jam layanan
+              </summary>
+              <p>
+                {selectedInstitution.address}
+                <br />
+                Telp: {selectedInstitution.phone} · {selectedInstitution.email}
+                <br />
+                {selectedInstitution.serviceHours}
+              </p>
             </details>
+
             <div className="panel-actions">
               <Link className="primary-action" href={item.actions.guide}>
                 Buka panduan
                 <ArrowRight size={15} />
               </Link>
-              <a
-                className="panel-source"
-                href={item.portal.url}
-                target="_blank"
-                rel="noreferrer"
+              <Link
+                className="panel-admin-btn"
+                href={`/admin/${selectedInstitution.id}/login`}
               >
-                Portal resmi
-                <ArrowUpRight size={14} />
-              </a>
+                <ShieldCheck size={14} />
+                ADMIN LOGIN
+              </Link>
             </div>
+
             <div className="panel-footer">
               <button className="overview-link" onClick={() => camera("reset")}>
                 <ArrowLeft size={13} />

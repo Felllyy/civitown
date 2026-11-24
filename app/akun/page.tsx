@@ -24,7 +24,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <div className={styles.profileText}><h2>{account.name}</h2><p>@{account.username} · {account.role === "petugas" ? "Petugas CIVITOWN" : "Akun warga"}</p></div>
         <form action={logoutAction}><button className={styles.secondary}>Keluar <LogOut size={16}/></button></form>
       </section>
-      <div className={styles.profileNext}><MessagesSquare size={22}/><div><h2>Ruang pendampingan</h2><p>{requests.length} permohonan {account.role === "petugas" ? "di antrean dan riwayat." : "di riwayat Anda."}</p></div><Link className={styles.primary} href="/pendampingan">Buka ruang <ArrowRight size={16}/></Link></div>
+      {account.role === "warga" && (
+        <div className={styles.profileNext}><BadgeCheck size={22}/><div><h2>Dasbor UMKM & Perizinan</h2><p>Kelola profil usaha, ajukan perizinan, pantau status, dan unduh dokumen resmi Anda.</p></div><Link className={styles.primary} href="/dasbor">Buka dasbor UMKM <ArrowRight size={16}/></Link></div>
+      )}
+      <div className={styles.profileNext}><MessagesSquare size={22}/><div><h2>Ruang pendampingan</h2><p>{requests.length} permohonan {account.role === "petugas" ? "di antrean dan riwayat." : "di riwayat Anda."}</p></div><Link className={styles.secondary} href="/pendampingan">Buka ruang <ArrowRight size={16}/></Link></div>
     </main>;
   }
   const switchUrl = "/akun?" + new URLSearchParams({ mode: register ? "masuk" : "daftar", kembali: back });

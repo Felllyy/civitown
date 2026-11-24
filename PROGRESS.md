@@ -1,44 +1,46 @@
 # CIVITOWN — Development Progress & Handoff
 
 ## Current Status
-Production-ready, visually polished, and fully verified across lint, TypeScript, unit tests, production build, isolated production smoke tests, and Playwright E2E tests (desktop & mobile).
+CIVITOWN has been extended from an interactive UMKM information & assistance village into a **full, integrated UMKM licensing and multi-institution administrative platform**, while preserving the existing 3D village landing page, visual identity, typography, non-3D directory, and assistance workflow.
 
-## What Is Complete
+## Implemented Capabilities
 
-### 1. Interactive 3D Indonesian Government-Service Village (`components/world/`)
-- **Original 3D Model (`public/world/village.glb`)**: 947 KB Meshopt-compressed diorama generated from Blender (`components/world/model/*.py`) featuring 5 interactive UMKM public-service buildings (`Pusat Perizinan`, `Sentra UMKM`, `Layanan Pangan`, `Paviliun Halal`, `Balai Informasi`), alun-alun fountain, irrigation canal with bridges, rice paddies, tropical landscaping, citizens, vehicles, and swaying reeds.
-- **Lighting, Materials & Atmosphere (`Interactive.tsx`, `Atmosphere.tsx`)**:
-  - Procedural `PMREMGenerator` studio-sky environment map + multi-light directional/hemisphere/rim rig with soft 2048px PCF shadows.
-  - Smooth **Siang / Senja** (daylight / golden-hour dusk) atmosphere toggle with warm twilight lighting, adapted stage backdrop, and glowing amber halos on all 12 street lamps (`LampGlow`).
-  - Procedural GPU-light effects with full unmount disposal and zero raycast interference: architectural `SelectionBeacon` around hovered/selected buildings, `FountainSpray`, `CanalGlints`, drifting `CloudShadows`, and soaring `Birds` (*kuntul* flock).
-- **Village Motion & Camera (`movement.ts`, `Interactive.tsx`)**:
-  - Smooth ease-in/out citizen walks with turnaround interpolation and idle breathing/glancing for stationary citizens; smoother vehicle cornering and subtle suspension bob.
-  - Calibrated overview framing (no clipped palm tops), damped orbit/pan/zoom, click-to-focus, north compass alignment (`Luruskan arah utara`), camera reset, and smooth 2D-poster-to-3D crossfade (`Village.tsx`, `village.module.css`).
-  - HUD-aware pin visibility (`data-visible` / `data-receded`) so off-focus pins never collide with status badges, compass, or toolbar controls.
+### 1. Centralized Database & Strict Multi-Institution RBAC (`lib/platform/`)
+- **Centralized SQLite Schema (`lib/platform/store.ts`)**: Extends the existing `CIVITOWN_DB_PATH` SQLite database (`node:sqlite`, WAL mode) with all platform entities alongside existing `accounts`, `sessions`, `requests`, and `events`:
+  - `user_profiles`, `institutions`, `institution_admins`, `admin_sessions`, `admin_login_attempts`, `businesses`, `licensing_requirements`, `workflow_stages`, `applications`, `application_documents`, `application_history`, `notifications`, `issued_documents`, `audit_logs`.
+- **Separate Institution Authentication & RBAC (`lib/platform/session.ts`)**: Dedicated `httpOnly` cookie (`civitown_admin_sid`) strictly bound to one `institutionId`, rate-limited scrypt auth, and server-enforced cross-institution isolation (e.g., DPMPTSP admins cannot access Dinas Kesehatan's internal dashboard or act on applications assigned to other institutions).
+- **Secure Document Uploads & Issued Certificates (`app/api/documents/[id]/route.ts`, `app/api/issued/[id]/route.ts`)**: Stores uploaded PDF/JPG/PNG/WebP files (max 5 MB) outside `public/` with auth-gated download checks; generates printable/downloadable official CIVITOWN certificates/recommendation letters with verification codes, validity dates, and transparent legal notes when external OSS/BPOM/SIHALAL/SIMBG completion applies.
 
-### 2. UI/UX, Navigation & Responsive Polish (`components/home/`, `components/navigation/`, `app/`)
-- **Building Panel & Tour (`Explorer.tsx`, `app/home.css`)**: Animated floating panel (desktop) / bottom sheet (mobile) with numbered agency badges, concise preparation details, guide & official portal links, keyboard/button prev-next building tour (`1/5`–`5/5`), and synchronized status bar.
-- **Minimap (`LocationMenu.tsx`)**: Top-down SVG village plan with canal, bridges, rice terraces, alun-alun, building footprints, synchronized active pin state, and click-outside dismissal.
-- **Responsive Fixes & Global Polish**:
-  - Fixed mobile `/akun` card overlap where the ticket illustration collided with the heading (`components/assistance/assistance.module.css`).
-  - Sticky frosted header (`app/globals.css`), active-route mobile navigation indicator (`Header.tsx`), frosted compass badge, and subtle micro-interactions respecting `prefers-reduced-motion`.
+### 2. Upgraded Interactive 3D Map (`components/world/`, `components/home/Explorer.tsx`, `app/api/map-stats/route.ts`)
+- **Live Dynamic Floating Notification Badges**: Every 3D building displays live database-driven counters (`01 Menunggu` on desktop; compact numeric corner badges on mobile) backed by SQLite and refreshed via `/api/map-stats`. Counters update dynamically as applications are submitted, forwarded, or processed.
+- **Expanded Institution Panel**: Clicking any building opens its institution details (full institution name, description, live pending application & document review counters, internal service links, collapsible contact & hours, `Buka panduan`, and dedicated **`ADMIN LOGIN`** button for that institution).
 
-### 3. Public-Service Guides & Persistent Assistance Workflow
-- **Non-3D Accessibility**: Full 2D illustrated fallback when WebGL is unavailable, searchable `/layanan` directory (works even with JavaScript disabled), and 5 statically generated guides (`/layanan/[id]`) with verified official government portal links (`data/catalog.ts`).
-- **Assistance & Auth (`lib/assistance/`, `app/pendampingan/`, `app/akun/`)**: Scoped citizen & staff accounts (`scrypt` password hashing, `httpOnly` `sameSite: lax` sessions, login throttling), persistent SQLite (`node:sqlite`, WAL mode) storage, citizen submission/replies, and staff review/clarification/resolution dashboard.
+### 3. Internal Service Workflows (`data/catalog.ts`, `app/layanan/[id]/page.tsx`, `components/platform/ServiceApplicationForm.tsx`)
+- Replaced external portal redirects on service cards with internal CIVITOWN service workflow pages across 7 services:
+  - `perizinan` (NIB / OSS — DPMPTSP), `umkm` (Pendampingan UMKM — Dinas Koperasi & UMKM), `pangan` (SPP-IRT — Dinas Kesehatan), `halal` (Sertifikasi Halal — Fasilitasi UMKM/DLH + Rujukan SIHALAL BPJPH), `bangunan` (Persyaratan Bangunan PBG/SLF — Dinas PUPR), `lingkungan` (Persetujuan Lingkungan SPPL — Dinas Lingkungan Hidup), and `informasi` (KBLI & Pemetaan Perizinan — DPMPTSP).
+- Each page includes eligibility, required documents checklist, configurable risk/KBLI workflow preview, inline multi-file application form, live citizen application status, and honest official referral handoffs for legally national systems (OSS, SPPIRT BPOM, SIHALAL BPJPH, SIMBG, Amdalnet).
+
+### 4. Public Citizen UMKM Dashboard & Real-Time Tracking (`app/dasbor/`, `app/dasbor/permohonan/[id]/page.tsx`)
+- **6 Integrated Sections**: Overview KPIs, My Business (`Usaha Saya` — create/edit UMKM profiles with KBLI & risk classification), Licensing Services, Application Tracking, Document Center (uploaded & issued documents with download), and Notifications (unread count + mark read).
+- **Real-Time Tracking & Revision Resubmission**: 8 statuses (`diajukan`, `ditinjau`, `perlu_revisi`, `diajukan_ulang`, `diteruskan`, `disetujui`, `ditolak`, `terbit`), visual stage progress timeline, timestamped officer history, and inline revision resubmission upload form.
+
+### 5. Five Separate Institution Admin Dashboards (`app/admin/`)
+- Portal directory (`/admin`) + isolated login & dashboard per institution:
+  1. `/admin/dpmptsp/login` & `/admin/dpmptsp` (**DPMPTSP**)
+  2. `/admin/dinas-umkm/login` & `/admin/dinas-umkm` (**Dinas Koperasi & UMKM**)
+  3. `/admin/dinkes/login` & `/admin/dinkes` (**Dinas Kesehatan**)
+  4. `/admin/dlh/login` & `/admin/dlh` (**Dinas Lingkungan Hidup**)
+  5. `/admin/pupr/login` & `/admin/pupr` (**Dinas PUPR**)
+- Full application verification workspace (`/admin/[institution]/permohonan/[id]`): per-document verify/revise/reject, workflow actions (Review, Request Revision, Forward to another institution, Approve, Reject, Issue Official Document), and institution audit logs.
 
 ## Verification Results (Latest Run)
 - `npm run lint` (`eslint .`): **Passed** (0 errors, 0 warnings)
 - `npm run typecheck` (`next typegen && tsc --noEmit`): **Passed**
 - `npm test` (`lib/assistance/workflow.test.mjs`): **Passed** (1/1)
-- `npm run build` (`next build`): **Passed** (all static & dynamic routes compiled cleanly)
-- `npm run test:e2e` (`playwright test` against isolated production `next start`): **Passed** (6/6 — covers citizen/staff consultation E2E, all 5 3D buildings, zoom/north/reset, siang/senja toggle, minimap sync, tour prev/next, fullscreen, 2D fallback, directory search/history, JS-disabled search, and mobile layout/non-overlap checks)
-- Production smoke test (`next start` on isolated DB): **Passed** (HTTP 200 across `/`, `/layanan`, all 5 `/layanan/[id]`, `/pendampingan`, `/akun`, `village.glb`, `overview.webp`, `compact.webp`, plus security headers verified)
+- `npm run build` (`next build`): **Passed**
+- `npm run test:e2e` (`playwright test` — 7 specs including `tests/platform.spec.ts`, `tests/village.spec.ts`, `tests/assistance.spec.ts`): **Passed** (7/7)
+- Live browser visual inspection (`1440×900` desktop & `390×844` mobile): Verified 3D map with dynamic badges, expanded institution panel, `/layanan/bangunan`, `/admin`, `/admin/dpmptsp`, `/dasbor`, and mobile responsive layout.
 
-## Deployment Readiness & Current Blockers
-- **Ready**: Build succeeds cleanly, `.env.example` documents `CIVITOWN_DB_PATH` and staff provisioning vars (`scripts/provision-staff.mjs`), `next.config.ts` sets strict security headers, and `package.json` pins `node >=24.12.0 <25`.
-- **Hosting Requirement**: `lib/assistance/store.ts` uses Node 24's local `node:sqlite` (`CIVITOWN_DB_PATH`). Deploy on a Node 24 host with a **persistent writable volume** (e.g., Docker/VPS, Railway volume, Fly.io volume, Render disk), **or** migrate `lib/assistance/store.ts` to a managed database (e.g., Turso/LibSQL or Postgres) before deploying to ephemeral serverless platforms (Vercel/Netlify).
-- **Live Deploy Blocked Locally**: No `git remote` is configured, no cloud CLI (`vercel`, `netlify`, `flyctl`, `railway`) is authenticated locally, and Marketplace deployment plugins require user sign-in.
-
-## Out of Scope / Deferred
-- **CIVI Chatbot**: Explicitly deferred per project instructions (not implemented).
+## Operator Provisioning
+- Local development auto-seeds sample UMKM applications and demo accounts on an empty DB (`NODE_ENV !== "production"`).
+- In production, provision the 5 institution admin accounts using `CIVITOWN_ADMIN_BOOTSTRAP_PASSWORD` with `node scripts/provision-institution-admins.mjs` (and staff accounts with `scripts/provision-staff.mjs`).

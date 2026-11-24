@@ -4,6 +4,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { provisionStaff } from "../lib/assistance/store.ts";
+import { institutionList } from "../lib/platform/institutions.ts";
+import { provisionInstitutionAdmin } from "../lib/platform/store.ts";
 
 const password = process.env.CIVITOWN_QA_STAFF_PASSWORD;
 if (!password)
@@ -18,6 +20,15 @@ function stop() {
 
 try {
   await provisionStaff("petugas-qa", password, "Petugas Pengujian");
+  for (const inst of institutionList) {
+    await provisionInstitutionAdmin(
+      inst.id,
+      inst.defaultAdminUsername,
+      password,
+      inst.defaultAdminName,
+      inst.defaultAdminTitle,
+    );
+  }
   const env = { ...process.env };
   delete env.CIVITOWN_QA_STAFF_PASSWORD;
   server = spawn(

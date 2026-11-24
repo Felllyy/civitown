@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useSyncExternalStore, type FormEvent } from "react";
-import { ArrowRight, ArrowUpRight, ChevronDown, ExternalLink, MapPin, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, FilePlus2, MapPin, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { agencies, categories, services } from "@/data/catalog";
 import { serviceIcons } from "./service-icons";
 import styles from "./services.module.css";
@@ -117,9 +117,9 @@ export default function Directory({ initialSearch }: { initialSearch: string }) 
                   <small>{service.audience}</small>
                 </div>
                 <div className={styles.cardActions}>
-                  <Link className={styles.guideLink} href={service.actions.guide} aria-label={`Buka panduan ${service.title}`}>Buka panduan <ArrowRight size={15} aria-hidden="true" /></Link>
+                  <Link className={styles.guideLink} href={service.actions.guide} aria-label={`Buka panduan ${service.title}`}>Buka layanan <ArrowRight size={15} aria-hidden="true" /></Link>
                   <div className={styles.cardMinorLinks}>
-                    <a href={service.portal.url} target="_blank" rel="noopener noreferrer" title={service.portal.label} aria-label={`Buka ${service.portal.label} di tab baru`}><ExternalLink size={16} aria-hidden="true" /></a>
+                    <Link href={service.actions.apply} title={`Ajukan ${service.title}`} aria-label={`Ajukan ${service.title}`}><FilePlus2 size={16} aria-hidden="true" /></Link>
                     <Link href={service.actions.village} title={`Lihat ${service.buildingName} di desa`} aria-label={`Lihat ${service.buildingName} di desa`}><MapPin size={17} aria-hidden="true" /></Link>
                   </div>
                 </div>

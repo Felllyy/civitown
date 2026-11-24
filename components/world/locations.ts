@@ -1,4 +1,5 @@
 import type { BuildingId } from "@/data/catalog";
+import type { BuildingMapStat } from "@/lib/platform/store";
 
 export type Atmosphere = "siang" | "senja";
 
@@ -17,6 +18,7 @@ export interface VillageProps {
   onSelect: (id: string) => void;
   command: { kind: "in" | "out" | "reset" | "north"; seq: number } | null;
   atmosphere?: Atmosphere;
+  stats?: Record<BuildingId, BuildingMapStat>;
   onReady?: (mode?: "3d" | "2d") => void;
 }
 

@@ -23,6 +23,8 @@
 .page [data-service="umkm"],.page[data-service="umkm"] { --accent: #975131; --tint: #f3e9dd; }
 .page [data-service="pangan"],.page[data-service="pangan"] { --accent: #657645; --tint: #eef0df; }
 .page [data-service="halal"],.page[data-service="halal"] { --accent: #537461; --tint: #e5eee2; }
+.page [data-service="bangunan"],.page[data-service="bangunan"] { --accent: #7a5c3a; --tint: #f1eadf; }
+.page [data-service="lingkungan"],.page[data-service="lingkungan"] { --accent: #3f725b; --tint: #e3eee7; }
 .page [data-service="informasi"],.page[data-service="informasi"] { --accent: #8c6243; --tint: #f0e9de; }
 .breadcrumb { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px; line-height: 1.6; color: var(--muted); }
 .breadcrumb a:hover,.backLink:hover { text-decoration: underline; text-underline-offset: 3px; }

@@ -37,7 +37,7 @@ test("five labelled camera targets connect to their own service guides", async (
       return box && initial ? Math.hypot(box.x-initial.x, box.y-initial.y) : 0;
     }).toBeGreaterThan(3);
     await expect(page.getByRole("link",{name:"Buka panduan",exact:true})).toHaveAttribute("href","/layanan/"+id);
-    await expect(page.getByRole("link",{name:"Portal resmi",exact:true})).toHaveAttribute("href",/^https:\/\//);
+    await expect(page.getByRole("link",{name:"ADMIN LOGIN",exact:true})).toHaveAttribute("href",/^\/admin\/[a-z-]+\/login$/);
     await page.getByRole("button",{name:"Kembali ke desa"}).click();
     await expect(pin).toHaveAttribute("aria-pressed","false");
   }
@@ -109,10 +109,13 @@ test("directory keeps text, filters and history in sync", async ({page})=>{
   await page.goBack();
   await expect(search).toHaveValue("sertifikasi halal");
   await page.getByRole("button",{name:"Hapus filter"}).click();
-  await expect(page.locator("[data-service]")).toHaveCount(5);
+  await expect(page.locator("[data-service]")).toHaveCount(7);
   await page.getByRole("combobox",{name:"Filter instansi"}).selectOption("dpmptsp");
   await expect(page.locator("[data-service]")).toHaveCount(1);
   await expect(page.locator("[data-service]")).toHaveAttribute("data-service","perizinan");
+  await page.getByRole("combobox",{name:"Filter instansi"}).selectOption("pupr");
+  await expect(page.locator("[data-service]")).toHaveCount(1);
+  await expect(page.locator("[data-service]")).toHaveAttribute("data-service","bangunan");
 });
 
 test("mobile building sheet, mobile menu and guest account access", async ({page})=>{

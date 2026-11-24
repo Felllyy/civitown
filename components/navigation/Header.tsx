@@ -8,8 +8,10 @@ import {
   BookOpen,
   Compass,
   Headset,
+  LayoutDashboard,
   Menu,
   Search,
+  ShieldCheck,
   UserRound,
   X,
 } from "lucide-react";
@@ -19,6 +21,7 @@ import Brand from "./Brand";
 const navigation = [
   { href: "/", text: "Jelajahi Desa", icon: Compass },
   { href: "/layanan", text: "Direktori Layanan", icon: BookOpen },
+  { href: "/dasbor", text: "Dasbor UMKM", icon: LayoutDashboard },
   { href: "/pendampingan", text: "Pendampingan", icon: Headset },
 ];
 
@@ -86,6 +89,10 @@ export default function Header() {
               <Search size={18} />
             </button>
             <span className="nav-divider" />
+            <Link href="/admin" className="admin-portal-link" title="Portal Admin Instansi">
+              <ShieldCheck size={15} />
+              <span>Instansi</span>
+            </Link>
             <Link href="/akun" className="account-link">
               <UserRound size={16} />
               <span>Akun saya</span>
@@ -124,6 +131,15 @@ export default function Header() {
                 </Link>
               );
             })}
+            <Link
+              href="/admin"
+              aria-current={pathname.startsWith("/admin") ? "page" : undefined}
+              onClick={() => setMenu(false)}
+            >
+              <ShieldCheck size={17} />
+              Portal Instansi
+              <ArrowRight size={15} />
+            </Link>
             <Link
               href="/akun"
               aria-current={pathname.startsWith("/akun") ? "page" : undefined}
