@@ -1,16 +1,16 @@
 import { ArrowUpRight, Lock, ShieldCheck, X } from "lucide-react";
 import { buildings, type BuildingId } from "@/data/catalog";
-import { locationIds, locations } from "@/components/world/locations";
+import { footprints, locationIds, locations, mapBounds } from "@/components/world/locations";
 
 export default function LocationMenu({
   selected,
-  authorizedBuildingId,
+  managedBuildingIds,
   isAdminScoped = false,
   onSelect,
   onClose,
 }: {
   selected: string | null;
-  authorizedBuildingId?: BuildingId | null;
+  managedBuildingIds: readonly BuildingId[];
   isAdminScoped?: boolean;
   onSelect: (id: string) => void;
   onClose: () => void;
@@ -31,31 +31,30 @@ export default function LocationMenu({
         </button>
       </div>
       <div className="mini-plan" role="group" aria-label="Peta lokasi dari atas">
-        <svg viewBox="0 0 210 100" aria-hidden="true">
-          <rect width="210" height="100" rx="10" fill="#dfe8d4" />
-          {/* Rice terrace accents */}
-          <rect x="6" y="14" width="14" height="24" rx="3" fill="#cdd9a9" />
-          <rect x="6" y="45" width="14" height="24" rx="3" fill="#cdd9a9" />
-          {/* Irrigation canal */}
-          <path d="M0 86Q36 78 61 85T129 90T173 84Q190 81 192 67L199 0" fill="none" stroke="#85bbc0" strokeWidth="7.5" strokeLinecap="round" />
-          {/* Main streets */}
-          <path d="M0 50h210M71 0v100M139 0v100" fill="none" stroke="#f7f4e6" strokeWidth="7" />
-          {/* Canal wooden bridges */}
-          <rect x="66.5" y="79" width="9" height="13" rx="2" fill="#c79e72" />
-          <rect x="134.5" y="81" width="9" height="13" rx="2" fill="#c79e72" />
-          {/* Central alun-alun roundabout & fountain */}
-          <circle cx="105" cy="50" r="9.5" stroke="#f5eed8" strokeWidth="4" fill="#9ebd87" />
-          <circle cx="105" cy="50" r="3.2" fill="#77bab0" />
-          {/* Building footprints */}
-          <rect x="33" y="21" width="24" height="16" rx="3" fill="#d5cbb0" />
-          <rect x="33" y="61" width="24" height="15" rx="3" fill="#d5cbb0" />
-          <rect x="92" y="19" width="26" height="17" rx="3" fill="#d5cbb0" />
-          <rect x="151" y="21" width="24" height="15" rx="3" fill="#d5cbb0" />
-          <circle cx="163" cy="69" r="10" fill="#d5cbb0" />
+        <svg viewBox={`${mapBounds.west} ${mapBounds.north} ${mapBounds.width} ${mapBounds.depth}`} aria-hidden="true">
+          <rect x={mapBounds.west} y={mapBounds.north} width={mapBounds.width} height={mapBounds.depth} rx="1.3" fill="#dfe8d4" />
+          <g fill="#cbd9ab">
+            <rect x="-16.9" y="-12.9" width="3.1" height="4.4" rx=".35"/>
+            <rect x="-16.9" y="-4.5" width="1.5" height="5.8" rx=".35"/>
+            <rect x="13" y="-13.6" width="3.5" height="4.4" rx=".45"/>
+          </g>
+          <path d="M-17.2 7.9Q-14.3 7.2 -11 7.8T-4 8.1T4 8.1T11.5 8.2Q15.6 8.4 16.3 6.1T16.2 0" fill="none" stroke="#85bbc0" strokeWidth="1.3" strokeLinecap="round"/>
+          <g fill="none" stroke="#faf7e9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M-15.4 -.08H15.4M-5.73 -7.12V6.52M5.73 -7.12V6.52" strokeWidth="1.2"/>
+            <path d="M-14.16 -7.12H14.16V6.52H-14.16ZM-6.5 -7.12V-8.3M6.15 -7.12V-8.3" strokeWidth=".75"/>
+          </g>
+          <g fill="#c79e72"><rect x="-6.4" y="7.05" width="1.35" height="2.1" rx=".25"/><rect x="5.05" y="7.05" width="1.35" height="2.1" rx=".25"/></g>
+          <circle cy="-.08" r="1.82" stroke="#f5eed8" strokeWidth=".65" fill="#9ebd87" />
+          <circle cy="-.08" r=".60" fill="#77bab0" />
+          {locationIds.map(id => {
+            const site = locations[id];
+            const print = footprints[id];
+            return <rect key={id} x={site.x-print.w/2} y={site.z+print.dz-print.d/2} width={print.w} height={print.d} rx={print.r} fill={site.ink} opacity={selected === id ? .55 : .26} />;
+          })}
         </svg>
         {locationIds.map((id) => {
           const site = locations[id];
-          const isLocked = Boolean(isAdminScoped && authorizedBuildingId && authorizedBuildingId !== id);
+          const isLocked = isAdminScoped && !managedBuildingIds.includes(id);
           return (
             <button
               key={id}
@@ -66,8 +65,8 @@ export default function LocationMenu({
               title={isLocked ? `${buildings[id].name} (Terkunci)` : buildings[id].name}
               onClick={() => onSelect(id)}
               style={{
-                left: 50 + (site.x / 35.2) * 100 + "%",
-                top: 50 + (site.z / 19) * 100 + "%",
+                left: (site.x - mapBounds.west) / mapBounds.width * 100 + "%",
+                top: (site.z - mapBounds.north) / mapBounds.depth * 100 + "%",
                 backgroundColor: isLocked ? "#7c8b82" : site.ink,
                 opacity: isLocked ? 0.72 : 1,
               }}
@@ -79,8 +78,8 @@ export default function LocationMenu({
       </div>
       <div className="location-list">
         {locationIds.map((id) => {
-          const isLocked = Boolean(isAdminScoped && authorizedBuildingId && authorizedBuildingId !== id);
-          const isOwn = Boolean(isAdminScoped && authorizedBuildingId === id);
+          const isLocked = isAdminScoped && !managedBuildingIds.includes(id);
+          const isOwn = managedBuildingIds.includes(id);
           return (
             <button
               className="location-choice"

@@ -103,7 +103,7 @@ export default function Header({ auth: serverAuth }: { auth?: AuthIdentity | nul
     auth?.role === "admin_instansi" && auth.institutionId
       ? institutions[auth.institutionId].color
       : auth?.role === "super_admin"
-        ? "#183f31"
+        ? "#1d2822"
         : undefined;
 
   function isNavActive(item: NavItem) {
@@ -133,8 +133,17 @@ export default function Header({ auth: serverAuth }: { auth?: AuthIdentity | nul
         menuButton.current?.focus();
       }
     }
+    function onCustomSearch() {
+      setOpenMenuPath(null);
+      setQuery("");
+      dialog.current?.showModal();
+    }
     window.addEventListener("keydown", keydown);
-    return () => window.removeEventListener("keydown", keydown);
+    window.addEventListener("civitown:open-search", onCustomSearch);
+    return () => {
+      window.removeEventListener("keydown", keydown);
+      window.removeEventListener("civitown:open-search", onCustomSearch);
+    };
   }, [menu]);
 
   return (
@@ -142,9 +151,9 @@ export default function Header({ auth: serverAuth }: { auth?: AuthIdentity | nul
       <header className="global-header" data-auth-role={auth?.role ?? "guest"}>
         <div className="nav-inner shell">
           <Brand />
+
           <nav className="desktop-nav" aria-label="Navigasi utama">
             {navigation.map((item) => {
-              const Icon = item.icon;
               const active = isNavActive(item);
               return (
                 <Link
@@ -152,7 +161,6 @@ export default function Header({ auth: serverAuth }: { auth?: AuthIdentity | nul
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                 >
-                  <Icon size={16} strokeWidth={1.8} />
                   {item.text}
                 </Link>
               );
@@ -164,10 +172,10 @@ export default function Header({ auth: serverAuth }: { auth?: AuthIdentity | nul
               className="search-trigger"
               onClick={openSearch}
               aria-label="Cari layanan"
+              title="Cari layanan (⌘K)"
             >
-              <Search size={18} />
+              <Search size={17} strokeWidth={1.85} />
             </button>
-            <span className="nav-divider" />
 
             {auth ? (
               <>
@@ -202,15 +210,26 @@ export default function Header({ auth: serverAuth }: { auth?: AuthIdentity | nul
                     aria-label="Keluar dari akun"
                     title="Keluar"
                   >
-                    <LogOut size={15} />
                     <span>Keluar</span>
+                    <span className="btn-orb" aria-hidden="true">
+                      <LogOut size={13} />
+                    </span>
                   </button>
                 </form>
               </>
+            ) : pathname === "/masuk" ? (
+              <Link href="/layanan" className="header-cta-pill">
+                <span>Lihat Layanan</span>
+                <span className="btn-orb" aria-hidden="true">
+                  <ArrowRight size={14} />
+                </span>
+              </Link>
             ) : (
-              <Link href="/masuk" className="account-link">
-                <LogIn size={16} />
-                <span>Masuk</span>
+              <Link href="/masuk" className="header-cta-pill">
+                <span>Masuk Portal</span>
+                <span className="btn-orb" aria-hidden="true">
+                  <ArrowRight size={14} />
+                </span>
               </Link>
             )}
 
@@ -222,7 +241,7 @@ export default function Header({ auth: serverAuth }: { auth?: AuthIdentity | nul
               aria-label={menu ? "Tutup menu" : "Buka menu"}
               onClick={() => setMenu(!menu)}
             >
-              {menu ? <X /> : <Menu />}
+              {menu ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>

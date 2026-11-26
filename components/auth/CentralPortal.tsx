@@ -148,7 +148,9 @@ export default function CentralPortal({
               </div>
             ) : (
               <div className={styles.instStrip} aria-label="Lima instansi di Desa CIVITOWN">
-                {institutionList.map((inst) => (
+                {[...institutionList]
+                  .sort((a, b) => locations[a.buildingId].number.localeCompare(locations[b.buildingId].number))
+                  .map((inst) => (
                   <span key={inst.id} className={styles.instPill}>
                     <span style={{ backgroundColor: locations[inst.buildingId].ink }}>
                       {locations[inst.buildingId].number}

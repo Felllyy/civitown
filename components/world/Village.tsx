@@ -43,7 +43,7 @@ export default function Village(props: VillageProps) {
       data-admin-scoped={props.isAdminScoped ? "true" : "false"}
       aria-label="Peta desa layanan CIVITOWN"
     >
-      <div className={styles.poster} role="img" aria-label="Miniatur desa dengan lima gedung layanan, alun-alun dan kanal" />
+      <div className={styles.poster} role="img" aria-label={`Miniatur desa dengan ${locationIds.length} gedung layanan, alun-alun dan kanal`} />
       {supported && mode !== "2d" && (
         <div className={styles.live}>
           <SceneBoundary onError={fallback}>
@@ -56,15 +56,9 @@ export default function Village(props: VillageProps) {
           const [x, y] = poster.overview[id];
           const [mx, my] = poster.compact[id];
           const stat = props.stats?.[id];
-          const isLocked = Boolean(
-            props.isAdminScoped && props.authorizedBuildingId && props.authorizedBuildingId !== id,
-          );
-          const isAuthorized = Boolean(
-            props.isSuperAdmin || (props.isAdminScoped && props.authorizedBuildingId === id),
-          );
-          const isOwnAdminBuilding = Boolean(
-            props.isAdminScoped && props.authorizedBuildingId === id,
-          );
+          const isOwnAdminBuilding = props.managedBuildingIds.includes(id);
+          const isLocked = Boolean(props.isAdminScoped && !isOwnAdminBuilding);
+          const isAuthorized = props.isSuperAdmin || isOwnAdminBuilding;
           const hasPending = Boolean(
             !isLocked && stat && (stat.pendingApplications > 0 || stat.documentsToReview > 0),
           );

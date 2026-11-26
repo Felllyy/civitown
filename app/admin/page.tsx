@@ -6,7 +6,7 @@ import { ArrowRight, ChevronRight, Landmark, Lock, MapPin, ShieldAlert, ShieldCh
 import { getCurrentAuth } from "@/lib/auth/session";
 import { canManageInstitution, homePathForAuth, roleBadgeLabel } from "@/lib/auth/types";
 import { institutionList } from "@/lib/platform/institutions";
-import { ensureLocalPlatformSeed, getScopedBuildingMapStats } from "@/lib/platform/store";
+import { ensureLocalPlatformSeed, getInstitutionMapTotals, getScopedBuildingMapStats } from "@/lib/platform/store";
 import styles from "@/components/platform/platform.module.css";
 
 export const metadata: Metadata = {
@@ -89,7 +89,7 @@ export default async function AdminPortalIndexPage() {
 
       <section className={styles.gridCards} aria-label="Daftar instansi pemerintah">
         {institutionList.map((inst) => {
-          const stat = mapStats[inst.buildingId];
+          const stat = getInstitutionMapTotals(mapStats, inst.id);
           const allowed = canManageInstitution(auth, inst.id);
           return (
             <article

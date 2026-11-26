@@ -1,5 +1,5 @@
 """Rebuild original village with: blender -b --factory-startup -P components/world/model/build.py"""
-import os, sys, json
+import os, sys, json, shutil, subprocess, tempfile
 HERE=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,HERE)
 from geometry import *
@@ -65,7 +65,17 @@ for i,(x,y) in enumerate([(-14.1,8.92),(7.71,8.97),(15.17,2.23),(-2.5,8.99),(12.
             m.face([p,(q[0]-.032*s*sin(a),q[1]+.032*s*cos(a),q[2]),t],['729153','8da064'][k%2])
     obj=m.finish(mat); obj.location=(x,-y,.23)
 bpy.context.view_layer.update()
-bpy.ops.export_scene.gltf(filepath=os.path.join(DEST,'village.glb'),export_format='GLB',export_animations=False,export_tangents=False,export_cameras=False,export_lights=False,export_texcoords=False)
+# Preserve selectable names and runtime animation nodes when packing the vertex-coloured scene.
+with tempfile.TemporaryDirectory() as scratch:
+    raw = os.path.join(scratch, 'original.glb')
+    packed = os.path.join(scratch, 'village.glb')
+    bpy.ops.export_scene.gltf(filepath=raw, export_format='GLB', export_animations=False,
+                              export_tangents=False, export_cameras=False, export_lights=False,
+                              export_texcoords=False)
+    packer = shutil.which('gltfpack')
+    command = [packer] if packer else ['npx', '--yes', '--package=gltfpack@1.3.0', '--', 'gltfpack']
+    subprocess.run(command + ['-i', raw, '-o', packed, '-kn', '-cc', '-ce', 'ext'], check=True)
+    shutil.move(packed, os.path.join(DEST, 'village.glb'))
 # Production poster, derived from the exact same geometry as the live WebGL scene.
 scene.render.engine='CYCLES'; scene.cycles.samples=14; scene.cycles.use_denoising=True; scene.cycles.max_bounces=4
 scene.render.film_transparent=True
@@ -92,23 +102,37 @@ def render(name):
 # The shadow catcher lets the host application's map paper show through the rendered background.
 bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.935))
 floor=bpy.context.object; floor.is_shadow_catcher=True
-labels={'perizinan':(-10,-3.65,4.3),'umkm':(-9.95,3.90,3.65),'pangan':(9.70,-3.85,3.85),'halal':(9.75,3.9,4.95),'informasi':(0,-4.1,5.72)}
+labels={'perizinan':(-10,-3.65,4.3),'umkm':(-9.95,3.90,3.65),'pangan':(9.70,-3.85,3.85),'halal':(9.75,3.9,4.95),'informasi':(0,-4.1,5.72),
+        'bangunan':(-6.5,-10.35,4.65),'lingkungan':(6.15,-10.35,3.7)}
 pins={}
-for name,vector,scale,w,h in [('overview',(12,-31,23),41.9,1440,748),('compact',(24,-23,26),40.6,892,754)]:
-    setcamera((0,0,.90),vector,scale,w,h)
+frames=[('overview',(12,-31,23),45.8,1440,748),('compact',(24,-23,26),42.8,892,754)]
+for name,vector,scale,w,h in frames:
+    setcamera((0,2.5,.90),vector,scale,w,h)
     pins[name]={}
     for key,(x,y,z) in labels.items():
         c=world_to_camera_view(scene,camera,Vector((x,-y,z)))
         pins[name][key]=[round(c.x,5),round(1-c.y,5)]
-    render(name)
 with open(os.path.join(HERE,'../poster-pins.json'),'w') as f: json.dump(pins,f,indent=2)
+for name,vector,scale,w,h in frames:
+    setcamera((0,2.5,.90),vector,scale,w,h)
+    render(name)
 scene.cycles.samples=12
 for obj in scene.objects:
     if obj.type=='MESH' and obj!=floor: obj.hide_render=True
-floor.location.z=.215
-for key,obj in buildings.items():
-    obj.hide_render=False
-    x,y=SITES[key]; h={'informasi':6.43,'perizinan':4.13,'umkm':3.47,'pangan':3.61,'halal':4.95}[key]
-    setcamera((x,-y,h*.43),(6,-11,6.89),8.7 if key!='halal' else 7.30,420,300)
-    if key=='informasi': camera.data.ortho_scale=10.15
-    render(key); obj.hide_render=True
+floor.hide_render=True
+for key, obj in buildings.items():
+    obj.hide_render = False
+    x, z = SITES[key]
+    setcamera((x, -z, 1.8), (6, -11, 6.89), 9, 420, 300)
+
+    # Fit the actual silhouette in camera space, including towers, eaves and entry steps.
+    view = camera.matrix_world.inverted() @ obj.matrix_world
+    points = [view @ vertex.co for vertex in obj.data.vertices]
+    left, right = min(point.x for point in points), max(point.x for point in points)
+    bottom, top = min(point.y for point in points), max(point.y for point in points)
+    offset = Vector(((left + right) / 2, (bottom + top) / 2, 0))
+    camera.location += camera.matrix_world.to_quaternion() @ offset
+    camera.data.ortho_scale = 1.13 * max(right - left, (top - bottom) * 420 / 300)
+    bpy.context.view_layer.update()
+    render(key)
+    obj.hide_render = True

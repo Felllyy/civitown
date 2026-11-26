@@ -1,6 +1,7 @@
 from geometry import *
 
-SITES = {'perizinan':(-10.0,-3.65),'umkm':(-9.95,3.9),'pangan':(9.7,-3.85),'halal':(9.75,3.9),'informasi':(0,-4.1)}
+SITES = {'perizinan':(-10.0,-3.65),'umkm':(-9.95,3.9),'pangan':(9.7,-3.85),'halal':(9.75,3.9),'informasi':(0,-4.1),
+         'bangunan':(-6.5,-10.35),'lingkungan':(6.15,-10.35)}
 
 def flag(m,x,y,z,h=3.8):
     m.cylinder(x,y,z,.055,h,'f4f0d7',8)
@@ -139,4 +140,119 @@ def hall(m):
     hip(m,x,y,5.24,1.46,1.53,.19,.19,.85,'627a69','a6a783')
     m.cylinder(x,y,6.10,.044,.32,BRASS,7,top=.01)
 
-BUILDERS={'perizinan':izin,'umkm':enterprise,'pangan':safety,'halal':pavilion,'informasi':hall}
+def planning_atelier(m):
+    # Offset concrete terraces and an exposed ochre transfer truss distinguish the PBG studio.
+    concrete = 'eddbb8'
+    steel = 'ba7539'
+    masonry = 'b16d4d'
+    window = '456b77'
+    m.rounded(0, 0, .24, 6.76, 4.02, .15, .22, STONE)
+    m.box(-.24, -.18, .46, 5.75, 3.20, .32, concrete)
+    glazing(m, -.24, -.18, .78, 5.71, 3.12, 1.08, 'a99578', window, 8)
+    # Deep horizontal floor edges cast an undercut between the stepped volumes.
+    m.box(-.13, -.07, 1.90, 6.57, 3.66, .20, concrete)
+    m.box(-.30, -.06, 2.10, 5.69, 2.85, .25, masonry)
+    glazing(m, -.31, -.14, 2.35, 5.52, 2.76, 1.01, 'b18e64', '65838a', 8)
+    m.box(-.19, -.13, 3.37, 6.26, 3.28, .18, concrete)
+    # The triangular lattice spans the front gallery and turns around the east corner.
+    for z in (2.12, 3.34):
+        m.box(-.26, 1.51, z, 5.96, .10, .09, steel)
+        m.box(2.74, -.02, z, .10, 3.16, .09, steel)
+    for i in range(6):
+        x = -3.19 + i * .975
+        m.rod((x, 1.51, 2.18), (x+.49, 1.51, 3.34), .059, steel, 6)
+        m.rod((x+.49, 1.51, 3.34), (x+.975, 1.51, 2.18), .059, steel, 6)
+    for i in range(4):
+        y = -1.59+i*.78
+        m.rod((2.75, y, 2.19), (2.75, y+.78, 3.34), .057, steel, 6)
+    # Rear stair and raised roof monitor, with a cut-out glazed slot and cap.
+    m.box(-1.62, -.56, 3.54, 2.58, 1.55, .70, masonry)
+    m.box(-1.62, .234, 3.72, 2.12, .065, .33, window)
+    for x in (-2.58,-2.10,-1.62,-1.14,-.66):
+        m.box(x, .273, 3.72, .036, .047, .34, concrete)
+    m.box(-1.62, -.50, 4.25, 2.87, 1.89, .15, concrete)
+    # Terraced survey deck and roof parapet, leaving the outer slab visible.
+    m.box(.92, -.29, 3.555, 2.11, 1.84, .034, 'c5b494')
+    for x in (-.10, 1.95):
+        m.box(x, -.29, 3.59, .10, 1.91, .20, concrete)
+    for y in (-1.21, .65):
+        m.box(.92, y, 3.59, 2.15, .10, .20, concrete)
+    for y in (-.59, -.05, .44):
+        m.box(.94, y, 3.60, 1.90, .025, .012, 'a08f73')
+    # A broad beam frames the publicly accessible entrance below the upper volume.
+    for x in (-2.37, 1.80):
+        m.box(x, 1.62, .46, .18, .23, 1.43, masonry)
+    m.box(-.16, 1.74, 1.64, 3.13, .32, .30, '3d5860')
+    m.text('BALAI TATA RUANG', -.16, 1.909, 1.80, .19, WHITE)
+    stairs(m, -.16, 1.89, .245, 3.20, 3)
+    # A small planted ledge on the freestanding eastern wing.
+    m.box(2.68, .79, .46, .64, 1.55, .31, concrete)
+    for y in (.29, .76, 1.26):
+        m.ball(2.68, y, .82, .22, .22, .24, '708965', 8, 4)
+
+
+def conservatory(m):
+    # A barrel-vault winter garden has curved glass bays, bamboo ribs, and an open entry porch.
+    frame = 'c6a574'
+    ridge = 'e3c592'
+    green = '446e5c'
+    panes = ['87b9ab','99c5b5','80ae9f','a6c8b1']
+    m.rounded(0, 0, .24, 6.90, 3.98, .27, .20, STONE)
+    m.rounded(-.20, -.10, .44, 5.87, 3.23, .15, .29, 'c3a97b')
+    m.rounded(-.20, -.1, .73, 5.79, 3.16, .13, .30, green)
+    # Arch cross-section faces east and west, giving the building a long greenhouse silhouette.
+    x0, x1 = -2.96, 2.55
+    cy, r, spring, rise = -.12, 1.51, 1.90, 1.54
+    def arch(x, angle):
+        return (x, cy+r*cos(angle), spring+rise*sin(angle))
+    for side in (-1, 1):
+        y = cy + side*r
+        m.box((x0+x1)*.5, y, 1.03, x1-x0, .07, .87, '689687')
+        m.box((x0+x1)*.5, y, 1.33, x1-x0, .089, .042, frame)
+    for i in range(8):
+        x=x0+(x1-x0)*i/7
+        if i < 7:
+            nx=x0+(x1-x0)*(i+1)/7
+            for j in range(10):
+                a=j*pi/10
+                b=(j+1)*pi/10
+                m.face([arch(x,a),arch(nx,a),arch(nx,b),arch(x,b)],panes[(i//2+j//3)%4])
+        for j in range(10):
+            m.rod(arch(x,j*pi/10),arch(x,(j+1)*pi/10),.055,frame if i not in (0,7) else ridge,7)
+        for side in (-1,1):
+            m.box(x,cy+side*r,1.01,.092,.10,.90,frame)
+    for angle in (0, pi/5, pi*.4, pi*.5, pi*.6, pi*.8, pi):
+        m.rod(arch(x0,angle),arch(x1,angle),.040,ridge,7)
+    for x in (x0,x1):
+        outer=[arch(x, j*pi/10) for j in range(11)]
+        m.face(outer if x==x1 else outer[::-1], '76a797')
+        m.box(x,cy,1.03,.07,3.05,.88,'6c9c8e')
+        direction = .062 if x==x1 else -.062
+        for j in range(5):
+            m.rod((x+direction,cy,spring-.04),arch(x+direction,(j+1)*pi/6),.048,frame,6)
+        m.rod((x+direction,cy-r,spring),(x+direction,cy+r,spring),.061,ridge,7)
+    # Slatted timber verandah shelters the main entrance and label rail.
+    m.box(-.40,1.52,.44,3.31,.79,.10,'ad8a61')
+    m.box(-.40,1.43,.54,1.29,.13,1.12,'3f695c')
+    for x in (-1.87,1.03):
+        m.box(x,1.88,.54,.11,.12,1.40,frame)
+    m.box(-.40,1.90,1.84,3.20,.20,.29,green)
+    m.text('RUMAH LINGKUNGAN',-.40,2.012,1.98,.17,WHITE)
+    for k in range(12):
+        m.box(-1.87+k*.27,1.63,2.12,.13,.82,.071,ridge)
+    stairs(m,-.4,2.02,.24,2.13,3)
+    # Rain barrel at the eave and planted tropical propagation beds at the eastern end.
+    m.cylinder(-2.80,1.54,.45,.34,.67,'829b89',14)
+    m.cylinder(-2.80,1.54,1.12,.36,.08,'9ca892',14)
+    m.rod((-2.80,1.44,1.16),(-2.80,1.44,1.96),.052,frame,7)
+    m.box(2.92,-.03,.44,.67,2.65,.29,'aa8258')
+    for i in range(5):
+        y=-1.04+i*.49
+        m.ball(2.91,y,.82,.21,.24,.27,'688c56',8,4)
+        for side in (-1,1):
+            m.rod((2.91,y,.82),(2.91+side*.17,y+.11,1.08),.045,'83a266',6,r2=.012)
+
+
+BUILDERS={'perizinan':izin, 'umkm':enterprise, 'pangan':safety,
+          'halal':pavilion, 'informasi':hall, 'bangunan':planning_atelier,
+          'lingkungan':conservatory}

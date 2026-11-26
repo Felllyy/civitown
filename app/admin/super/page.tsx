@@ -18,7 +18,7 @@ import { unifiedLogoutAction } from "@/lib/auth/actions";
 import { getCurrentAuth } from "@/lib/auth/session";
 import { homePathForAuth, roleBadgeLabel } from "@/lib/auth/types";
 import { institutionList, institutions, riskLevelLabels } from "@/lib/platform/institutions";
-import { ensureLocalPlatformSeed, getSuperAdminOverview } from "@/lib/platform/store";
+import { ensureLocalPlatformSeed, getInstitutionMapTotals, getSuperAdminOverview } from "@/lib/platform/store";
 import { ApplicationStatusBadge, formatDateTime } from "@/components/platform/SharedUI";
 import styles from "@/components/platform/platform.module.css";
 
@@ -139,7 +139,7 @@ export default async function SuperAdminDashboardPage() {
         </div>
         <div className={styles.gridCards}>
           {institutionList.map((inst) => {
-            const stat = data.mapStats[inst.buildingId];
+            const stat = getInstitutionMapTotals(data.mapStats, inst.id);
             return (
               <article key={inst.id} className={styles.instCard}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>

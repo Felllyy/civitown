@@ -1,4 +1,4 @@
-import type { BuildingId, InstitutionId } from "@/data/catalog";
+import { buildings, type BuildingId, type InstitutionId } from "../../data/catalog.ts";
 
 export type AuthRole = "warga" | "petugas" | "admin_instansi" | "super_admin";
 
@@ -44,16 +44,14 @@ export function canManageBuilding(
   auth: AuthIdentity | null | undefined,
   buildingId: BuildingId,
 ): boolean {
-  if (!auth) return false;
-  if (auth.role === "super_admin") return true;
-  return auth.role === "admin_instansi" && auth.managedBuildingId === buildingId;
+  return canManageInstitution(auth, buildings[buildingId].institutionId);
 }
 
 export function isBuildingLockedForAuth(
   auth: AuthIdentity | null | undefined,
   buildingId: BuildingId,
 ): boolean {
-  return Boolean(auth && auth.role === "admin_instansi" && auth.managedBuildingId !== buildingId);
+  return auth?.role === "admin_instansi" && !canManageBuilding(auth, buildingId);
 }
 
 export function homePathForAuth(auth: AuthIdentity): string {

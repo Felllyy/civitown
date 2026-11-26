@@ -19,19 +19,10 @@ import {
   type OrthographicCamera,
 } from "three";
 import type { BuildingId } from "@/data/catalog";
-import { locations } from "./locations";
+import { footprints, locations } from "./locations";
 
 type Clock = RefObject<number>;
 const noopRaycast = () => {};
-
-/** Footprint of each service building in world units (x = east, z = south). */
-const footprints: Record<BuildingId, { w: number; d: number; r: number; dz: number }> = {
-  perizinan: { w: 7.3, d: 5.0, r: .7, dz: .2 },
-  umkm: { w: 7.3, d: 4.9, r: .7, dz: .25 },
-  pangan: { w: 6.9, d: 4.9, r: .7, dz: .2 },
-  halal: { w: 5.5, d: 5.5, r: 2.75, dz: .05 },
-  informasi: { w: 7.6, d: 5.4, r: .8, dz: .15 },
-};
 
 const beaconVertex = /* glsl */ `
   varying vec2 vUv;
@@ -127,40 +118,37 @@ function Beacon({ wantedRef, clock, reduced, pulse, strength }: {
   return <mesh ref={mesh} geometry={geometry} material={material} raycast={noopRaycast} renderOrder={3} visible={false} />;
 }
 
+function AuthorityBeacon({ id, clock, reduced }: {
+  id: BuildingId; clock: Clock; reduced: RefObject<boolean>;
+}) {
+  const target = useRef(id);
+  return <Beacon wantedRef={target} clock={clock} reduced={reduced} pulse={1} strength={.78} />;
+}
+
 export function SelectionBeacon({ selected, authorized, hovered, clock, reduced }: {
   selected: BuildingId | undefined;
-  authorized?: BuildingId | undefined;
+  authorized: readonly BuildingId[];
   hovered: RefObject<BuildingId | undefined>;
   clock: Clock;
   reduced: RefObject<boolean>;
 }) {
   const selectedRef = useRef<BuildingId | undefined>(selected);
-  const authorizedRef = useRef<BuildingId | undefined>(authorized);
-  const authorityTargetRef = useRef<BuildingId | undefined>(undefined);
   const hoverTargetRef = useRef<BuildingId | undefined>(undefined);
 
   useEffect(() => {
     selectedRef.current = selected;
   }, [selected]);
 
-  useEffect(() => {
-    authorizedRef.current = authorized;
-  }, [authorized]);
-
   useFrame(() => {
-    authorityTargetRef.current =
-      authorizedRef.current && authorizedRef.current !== selectedRef.current
-        ? authorizedRef.current
-        : undefined;
-    hoverTargetRef.current =
-      hovered.current !== selectedRef.current && hovered.current !== authorityTargetRef.current
-        ? hovered.current
-        : undefined;
+    const id = hovered.current;
+    hoverTargetRef.current = id && id !== selectedRef.current && !authorized.includes(id) ? id : undefined;
   });
 
   return <>
     <Beacon wantedRef={selectedRef} clock={clock} reduced={reduced} pulse={1} strength={.95} />
-    <Beacon wantedRef={authorityTargetRef} clock={clock} reduced={reduced} pulse={1} strength={.78} />
+    {authorized.filter(id => id !== selected).map(id => (
+      <AuthorityBeacon key={id} id={id} clock={clock} reduced={reduced}/>
+    ))}
     <Beacon wantedRef={hoverTargetRef} clock={clock} reduced={reduced} pulse={0} strength={.52} />
   </>;
 }

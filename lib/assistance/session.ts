@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { isVillageLocationPath } from "@/data/catalog";
 import { clearAllAuthCookies, openCitizenSession } from "@/lib/auth/session";
 import { readSession } from "./store";
 
@@ -20,7 +21,7 @@ export async function closeSession() {
 
 export function returnPath(value: unknown) {
   if (typeof value !== "string") return "/pendampingan";
-  if (value === "/" || /^\/\?lokasi=(?:perizinan|umkm|pangan|halal|informasi)$/.test(value)) return value;
+  if (value === "/" || isVillageLocationPath(value)) return value;
   if (/^\/pendampingan(?:\?layanan=[a-z0-9-]{1,80}|\/[0-9A-F]{16})?$/.test(value)) return value;
   if (/^\/dasbor(?:\/permohonan\/[A-Z0-9-]{6,32})?(?:\?tab=[a-z-]+)?$/.test(value)) return value;
   if (/^\/layanan\/[a-z-]{2,32}(?:#ajukan)?$/.test(value)) return value;

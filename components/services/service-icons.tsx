@@ -1,4 +1,4 @@
-import { BookOpen, BadgeCheck, Landmark, Store, Wheat } from "lucide-react";
+import { BookOpen, BadgeCheck, DraftingCompass, Landmark, Leaf, Store, Wheat } from "lucide-react";
 import type { BuildingId } from "@/data/catalog";
 
 export const serviceIcons = {
@@ -7,4 +7,6 @@ export const serviceIcons = {
   pangan: Wheat,
   halal: BadgeCheck,
   informasi: BookOpen,
+  bangunan: DraftingCompass,
+  lingkungan: Leaf,
 } satisfies Record<BuildingId, typeof Landmark>;

@@ -9,9 +9,31 @@ export const locations = {
   pangan: { x: 9.7, z: -3.85, height: 3.85, number: "03", ink: "#617645" },
   halal: { x: 9.75, z: 3.9, height: 4.95, number: "04", ink: "#5a7870" },
   informasi: { x: 0, z: -4.1, height: 5.72, number: "05", ink: "#8b713c" },
+  bangunan: { x: -6.5, z: -10.35, height: 4.65, number: "06", ink: "#9b622c" },
+  lingkungan: { x: 6.15, z: -10.35, height: 3.7, number: "07", ink: "#337e73" },
 } as const satisfies Record<BuildingId, { x: number; z: number; height: number; number: string; ink: string }>;
 
+/** Footprint of each service building in world units (x = east, z = south). */
+export const footprints: Record<BuildingId, { w: number; d: number; r: number; dz: number }> = {
+  perizinan: { w: 7.3, d: 5.0, r: .7, dz: .2 },
+  umkm: { w: 7.3, d: 4.9, r: .7, dz: .25 },
+  pangan: { w: 6.9, d: 4.9, r: .7, dz: .2 },
+  halal: { w: 5.5, d: 5.5, r: 2.75, dz: .05 },
+  informasi: { w: 7.6, d: 5.4, r: .8, dz: .15 },
+  bangunan: { w: 6.9, d: 4.4, r: .5, dz: .15 },
+  lingkungan: { w: 7.0, d: 4.4, r: 1.0, dz: .15 },
+};
+
 export const locationIds = Object.keys(locations) as BuildingId[];
+
+/** Dimensions of the plaza and the two northern lots in world units. */
+export const mapBounds = { west: -17.64, north: -14.5, width: 35.28, depth: 24.01 };
+
+/** Width of each authored orthographic poster and its original pixel dimensions. */
+export const villageViews = {
+  overview: { width: 45.8, pixels: [1440, 748] },
+  compact: { width: 42.8, pixels: [892, 754] },
+} as const;
 
 export interface VillageProps {
   selected: string | null;
@@ -19,7 +41,7 @@ export interface VillageProps {
   command: { kind: "in" | "out" | "reset" | "north"; seq: number } | null;
   atmosphere?: Atmosphere;
   stats?: Record<BuildingId, BuildingMapStat>;
-  authorizedBuildingId?: BuildingId | null;
+  managedBuildingIds: readonly BuildingId[];
   isAdminScoped?: boolean;
   isSuperAdmin?: boolean;
   onReady?: (mode?: "3d" | "2d") => void;

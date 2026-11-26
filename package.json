@@ -12,7 +12,7 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "playwright test",
-    "test": "node --test lib/assistance/workflow.test.mjs"
+    "test": "node --test lib/assistance/workflow.test.mjs lib/platform/map-stats.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.0",

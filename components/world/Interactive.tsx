@@ -12,7 +12,7 @@ import {
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { locationIds, locations, type Pins, type VillageProps } from "./locations";
+import { locationIds, locations, villageViews, type Pins, type VillageProps } from "./locations";
 import { animateVillage } from "./movement";
 import { Birds, CanalGlints, CloudShadows, FountainSpray, LampGlow, SelectionBeacon } from "./Atmosphere";
 import type { BuildingId } from "@/data/catalog";
@@ -23,20 +23,20 @@ interface Props extends VillageProps {
   onFailure: () => void;
 }
 
-const focusPoint = new Vector3(0, 1.22, -.28);
+const focusPoint = new Vector3(0, .9, -2.5);
 const anchors = locationIds.map(id => new Vector3(locations[id].x, locations[id].height, locations[id].z));
 
 const daySunPos = new Vector3(-14, 26, -10);
 const duskSunPos = new Vector3(-24, 13.5, -13);
-const daySunColor = new Color("#ffefd0");
+const daySunColor = new Color("#fff2d6");
 const duskSunColor = new Color("#ffaa55");
-const dayHemiSky = new Color("#fff6e0");
+const dayHemiSky = new Color("#fdf8ec");
 const duskHemiSky = new Color("#ffcca0");
-const dayHemiGround = new Color("#8fa892");
+const dayHemiGround = new Color("#98a691");
 const duskHemiGround = new Color("#445862");
-const dayRimColor = new Color("#cfe6dc");
+const dayRimColor = new Color("#e2e7d9");
 const duskRimColor = new Color("#8caad0");
-const dayShadowColor = new Color("#445744");
+const dayShadowColor = new Color("#4a5343");
 const duskShadowColor = new Color("#273044");
 const hoverEmissive = new Color("#cfa055");
 const duskEmissive = new Color("#ffba66");
@@ -92,7 +92,7 @@ function Scene({
   onSelect,
   command,
   atmosphere = "siang",
-  authorizedBuildingId,
+  managedBuildingIds,
   isAdminScoped = false,
   pins,
   onPaint,
@@ -124,7 +124,8 @@ function Scene({
 
   const compact = size.width / size.height <= 1.5;
   const viewVector = useMemo(() => compact ? new Vector3(24, 26, 23) : new Vector3(12, 23, 31), [compact]);
-  const overviewWidth = Math.max(compact ? 42.0 : 43.4, (compact ? 35.2 : 22.55) * size.width / size.height);
+  const view = compact ? villageViews.compact : villageViews.overview;
+  const overviewWidth = view.width * Math.max(1, size.width / size.height * view.pixels[1] / view.pixels[0]);
   const selectedId = selected && Object.hasOwn(locations, selected) ? selected as BuildingId : undefined;
 
   useEffect(() => {
@@ -348,8 +349,8 @@ function Scene({
       if (material) {
         const isHovered = id === pointerOn.current;
         const isSelected = id === selectedId;
-        const isOwnAuthorized = Boolean(isAdminScoped && authorizedBuildingId === id);
-        const isLockedBuilding = Boolean(isAdminScoped && authorizedBuildingId && authorizedBuildingId !== id);
+        const isOwnAuthorized = managedBuildingIds.includes(id);
+        const isLockedBuilding = isAdminScoped && !isOwnAuthorized;
         const warmBase = duskMix.current * .045;
 
         if (isLockedBuilding) {
@@ -405,7 +406,7 @@ function Scene({
       <CloudShadows clock={time} dusk={duskMix} />
       <SelectionBeacon
         selected={selectedId}
-        authorized={isAdminScoped ? (authorizedBuildingId ?? undefined) : undefined}
+        authorized={managedBuildingIds}
         hovered={pointerOn}
         clock={time}
         reduced={reduced}
@@ -424,8 +425,8 @@ export default function Interactive(props: Props) {
     gl={{ alpha: true, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: false }}
     shadows={{ type: PCFShadowMap, autoUpdate: false, needsUpdate: true }}
     onCreated={({ gl }) => {
-      gl.setClearColor(new Color("#e6efe3"), 0);
-      gl.toneMapping = ACESFilmicToneMapping; gl.toneMappingExposure = 1.01;
+      gl.setClearColor(new Color("#efe9dc"), 0);
+      gl.toneMapping = ACESFilmicToneMapping; gl.toneMappingExposure = 1.02;
       gl.domElement.style.cursor = "grab";
       gl.domElement.setAttribute("aria-label", "Desa tiga dimensi, pilih lokasi melalui tombol pada peta");
     }}

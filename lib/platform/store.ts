@@ -11,6 +11,7 @@ import {
   type ServiceId,
 } from "../../data/catalog.ts";
 import {
+  institutionByBuilding,
   institutionList,
   institutions,
   resolveWorkflowStages,
@@ -1818,190 +1819,93 @@ export function readAuthorizedIssuedDocument(
  * LIVE 3D MAP BUILDING NOTIFICATION BADGES
  * ========================================================================== */
 
-export function getBuildingMapStats(): Record<BuildingId, BuildingMapStat> {
-  const db = database();
-  const appCounts = db
-    .prepare(`
-      SELECT
-        currentInstitutionId AS institutionId,
-        SUM(CASE WHEN status IN ('diajukan','ditinjau','diajukan_ulang','diteruskan') THEN 1 ELSE 0 END) AS pendingApplications,
-        SUM(CASE WHEN status IN ('diajukan','diajukan_ulang') THEN 1 ELSE 0 END) AS newApplications,
-        COUNT(*) AS totalApplications
-      FROM applications
-      GROUP BY currentInstitutionId
-    `)
-    .all() as {
-      institutionId: InstitutionId;
-      pendingApplications: number;
-      newApplications: number;
-      totalApplications: number;
-    }[];
-
-  const docCounts = db
-    .prepare(`
-      SELECT
-        a.currentInstitutionId AS institutionId,
-        COUNT(*) AS documentsToReview
-      FROM application_documents d
-      JOIN applications a ON a.id = d.applicationId
-      WHERE d.status = 'menunggu' AND a.status NOT IN ('terbit','ditolak')
-      GROUP BY a.currentInstitutionId
-    `)
-    .all() as { institutionId: InstitutionId; documentsToReview: number }[];
-
-  const appByInst = new Map(appCounts.map((r) => [r.institutionId, r]));
-  const docByInst = new Map(docCounts.map((r) => [r.institutionId, Number(r.documentsToReview || 0)]));
-
-  const result = {} as Record<BuildingId, BuildingMapStat>;
-  for (const inst of institutionList) {
-    const counts = appByInst.get(inst.id);
-    const pendingApplications = Number(counts?.pendingApplications || 0);
-    const newApplications = Number(counts?.newApplications || 0);
-    const totalApplications = Number(counts?.totalApplications || 0);
-    const documentsToReview = docByInst.get(inst.id) ?? 0;
-
-    let badgeText = "";
-    if (pendingApplications > 0) {
-      badgeText = `${String(pendingApplications).padStart(2, "0")} Menunggu`;
-    } else if (documentsToReview > 0) {
-      badgeText = `${String(documentsToReview).padStart(2, "0")} Berkas`;
-    }
-
-    result[inst.buildingId] = {
-      buildingId: inst.buildingId,
-      institutionId: inst.id,
-      institutionName: inst.name,
-      shortName: inst.shortName,
-      pendingApplications,
-      newApplications,
-      documentsToReview,
-      totalApplications,
-      badgeText,
-      locked: false,
-      scope: "all",
-    };
-  }
-  return result;
-}
-
 export type MapStatsScope =
   | { role: "super_admin" }
   | { role: "admin_instansi"; institutionId: InstitutionId }
   | { role: "warga"; ownerId: string }
   | { role: "petugas" };
 
+type MapCounts = Pick<BuildingMapStat, "pendingApplications" | "newApplications" | "documentsToReview" | "totalApplications">;
+
+function emptyMapCounts(): MapCounts {
+  return { pendingApplications: 0, newApplications: 0, documentsToReview: 0, totalApplications: 0 };
+}
+
+function addCounts(total: MapCounts, counts: MapCounts) {
+  total.pendingApplications += counts.pendingApplications;
+  total.newApplications += counts.newApplications;
+  total.documentsToReview += counts.documentsToReview;
+  total.totalApplications += counts.totalApplications;
+}
+
+export function getInstitutionMapTotals(stats: Record<BuildingId, BuildingMapStat>, id: InstitutionId): MapCounts {
+  const totals = emptyMapCounts();
+  for (const stat of Object.values(stats)) {
+    if (stat.institutionId === id) addCounts(totals, stat);
+  }
+  return totals;
+}
+
+export function getBuildingMapStats(): Record<BuildingId, BuildingMapStat> {
+  return getScopedBuildingMapStats({ role: "super_admin" });
+}
+
 export function getScopedBuildingMapStats(scope: MapStatsScope): Record<BuildingId, BuildingMapStat> {
-  if (scope.role === "super_admin") {
-    return getBuildingMapStats();
-  }
-
-  if (scope.role === "admin_instansi") {
-    const all = getBuildingMapStats();
-    const scoped = {} as Record<BuildingId, BuildingMapStat>;
-    for (const inst of institutionList) {
-      if (inst.id === scope.institutionId) {
-        scoped[inst.buildingId] = {
-          ...all[inst.buildingId],
-          locked: false,
-          scope: "institution",
-        };
-      } else {
-        scoped[inst.buildingId] = {
-          buildingId: inst.buildingId,
-          institutionId: inst.id,
-          institutionName: inst.name,
-          shortName: inst.shortName,
-          pendingApplications: 0,
-          newApplications: 0,
-          documentsToReview: 0,
-          totalApplications: 0,
-          badgeText: "",
-          locked: true,
-          scope: "institution",
-        };
-      }
-    }
-    return scoped;
-  }
-
-  if (scope.role === "warga") {
-    const db = database();
-    const appCounts = db
-      .prepare(`
-        SELECT
-          currentInstitutionId AS institutionId,
-          SUM(CASE WHEN status IN ('diajukan','ditinjau','diajukan_ulang','diteruskan','perlu_revisi') THEN 1 ELSE 0 END) AS pendingApplications,
-          SUM(CASE WHEN status IN ('diajukan','diajukan_ulang') THEN 1 ELSE 0 END) AS newApplications,
-          COUNT(*) AS totalApplications
-        FROM applications
-        WHERE ownerId = ?
-        GROUP BY currentInstitutionId
-      `)
-      .all(scope.ownerId) as {
-        institutionId: InstitutionId;
-        pendingApplications: number;
-        newApplications: number;
-        totalApplications: number;
-      }[];
-
-    const docCounts = db
-      .prepare(`
-        SELECT
-          a.currentInstitutionId AS institutionId,
-          COUNT(*) AS documentsToReview
-        FROM application_documents d
-        JOIN applications a ON a.id = d.applicationId
-        WHERE a.ownerId = ? AND d.status IN ('menunggu','perlu_revisi') AND a.status NOT IN ('terbit','ditolak')
-        GROUP BY a.currentInstitutionId
-      `)
-      .all(scope.ownerId) as { institutionId: InstitutionId; documentsToReview: number }[];
-
-    const appByInst = new Map(appCounts.map((r) => [r.institutionId, r]));
-    const docByInst = new Map(docCounts.map((r) => [r.institutionId, Number(r.documentsToReview || 0)]));
-    const result = {} as Record<BuildingId, BuildingMapStat>;
-    for (const inst of institutionList) {
-      const counts = appByInst.get(inst.id);
-      const pendingApplications = Number(counts?.pendingApplications || 0);
-      const newApplications = Number(counts?.newApplications || 0);
-      const totalApplications = Number(counts?.totalApplications || 0);
-      const documentsToReview = docByInst.get(inst.id) ?? 0;
-      const badgeText =
-        pendingApplications > 0
-          ? `${String(pendingApplications).padStart(2, "0")} Ajuan Anda`
-          : "";
-      result[inst.buildingId] = {
-        buildingId: inst.buildingId,
-        institutionId: inst.id,
-        institutionName: inst.name,
-        shortName: inst.shortName,
-        pendingApplications,
-        newApplications,
-        documentsToReview,
-        totalApplications,
-        badgeText,
-        locked: false,
-        scope: "citizen",
-      };
-    }
-    return result;
-  }
-
-  // Petugas / read-only public summary
   const result = {} as Record<BuildingId, BuildingMapStat>;
-  for (const inst of institutionList) {
-    result[inst.buildingId] = {
-      buildingId: inst.buildingId,
-      institutionId: inst.id,
-      institutionName: inst.name,
-      shortName: inst.shortName,
-      pendingApplications: 0,
-      newApplications: 0,
-      documentsToReview: 0,
-      totalApplications: 0,
+  const visibility = { super_admin: "all", admin_instansi: "institution", warga: "citizen", petugas: "public" } as const;
+  for (const buildingId of Object.keys(institutionByBuilding) as BuildingId[]) {
+    const institution = institutionByBuilding[buildingId];
+    result[buildingId] = {
+      buildingId,
+      institutionId: institution.id,
+      institutionName: institution.name,
+      shortName: institution.shortName,
+      ...emptyMapCounts(),
       badgeText: "",
-      locked: false,
-      scope: "public",
+      locked: scope.role === "admin_instansi" && scope.institutionId !== institution.id,
+      scope: visibility[scope.role],
     };
+  }
+  if (scope.role === "petugas") return result;
+
+  let filter = "";
+  const params: string[] = [];
+  if (scope.role === "admin_instansi") {
+    filter = "WHERE a.currentInstitutionId = ?";
+    params.push(scope.institutionId);
+  } else if (scope.role === "warga") {
+    filter = "WHERE a.ownerId = ?";
+    params.push(scope.ownerId);
+  }
+  const citizen = scope.role === "warga";
+  const rows = database().prepare(`
+    SELECT a.currentInstitutionId, a.serviceId,
+      COUNT(*) AS totalApplications,
+      SUM(a.status IN ('diajukan','diajukan_ulang')) AS newApplications,
+      SUM(a.status IN ('diajukan','ditinjau','diajukan_ulang','diteruskan') OR
+          (? = 1 AND a.status = 'perlu_revisi')) AS pendingApplications,
+      SUM(CASE WHEN a.status NOT IN ('terbit','ditolak') THEN (
+        SELECT COUNT(*) FROM application_documents d
+        WHERE d.applicationId = a.id AND (d.status = 'menunggu' OR (? = 1 AND d.status = 'perlu_revisi'))
+      ) ELSE 0 END) AS documentsToReview
+    FROM applications a ${filter}
+    GROUP BY a.currentInstitutionId, a.serviceId
+  `).all(Number(citizen), Number(citizen), ...params) as (MapCounts & { currentInstitutionId: InstitutionId; serviceId: string })[];
+
+  for (const row of rows) {
+    const service = findService(row.serviceId);
+    // Cross-institution stages follow the active reviewer's main counter.
+    const buildingId = service && institutionByBuilding[service.buildingId].id === row.currentInstitutionId
+      ? service.buildingId
+      : institutions[row.currentInstitutionId].buildingId;
+    addCounts(result[buildingId], row);
+  }
+  for (const stat of Object.values(result)) {
+    if (stat.pendingApplications > 0) {
+      stat.badgeText = String(stat.pendingApplications).padStart(2, "0") + (citizen ? " Ajuan Anda" : " Menunggu");
+    } else if (!citizen && stat.documentsToReview > 0) {
+      stat.badgeText = String(stat.documentsToReview).padStart(2, "0") + " Berkas";
+    }
   }
   return result;
 }

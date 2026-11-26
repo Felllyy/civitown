@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -58,6 +59,9 @@ export default function Explorer({
   const isAdminScoped = auth.role === "admin_instansi";
   const isSuperAdmin = auth.role === "super_admin";
   const authorizedBuildingId = isAdminScoped ? auth.managedBuildingId : null;
+  const managedBuildingIds: BuildingId[] = isAdminScoped
+    ? locationIds.filter((id) => canManageBuilding(auth, id))
+    : [];
   const ownInstitution =
     isAdminScoped && auth.institutionId ? institutions[auth.institutionId] : null;
 
@@ -67,6 +71,11 @@ export default function Explorer({
     : authorizedBuildingId;
 
   const [selected, setSelected] = useState<BuildingId | null>(defaultSelected);
+  const [spotlightIndex, setSpotlightIndex] = useState<number>(() => {
+    const startId = defaultSelected ?? "perizinan";
+    const idx = locationIds.indexOf(startId);
+    return idx >= 0 ? idx : 0;
+  });
   const [stats, setStats] = useState<Record<BuildingId, BuildingMapStat> | undefined>(initialStats);
   const [showMap, setShowMap] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -92,6 +101,20 @@ export default function Explorer({
     : [];
   const selectedIndex = selected ? locationIds.indexOf(selected) : -1;
   const ready = useCallback((value?: "3d" | "2d") => setMode(value ?? "3d"), []);
+
+  // Spotlight card syncs with selected building or cycles cleanly when on village overview
+  const spotlightId = selected ?? locationIds[spotlightIndex] ?? "perizinan";
+  const spotlightInst = institutionByBuilding[spotlightId];
+  const spotlightOrder = locationIds.indexOf(spotlightId) + 1;
+  const isSpotlightLocked = isBuildingLockedForAuth(auth, spotlightId);
+
+  const seenInstitutions = new Set<string>();
+  const totalScopedPending = locationIds.reduce((sum, id) => {
+    const stat = stats?.[id];
+    if (!stat || stat.locked || seenInstitutions.has(stat.institutionId)) return sum;
+    seenInstitutions.add(stat.institutionId);
+    return sum + (stat.pendingApplications ?? 0);
+  }, 0);
 
   // Refresh role-scoped notification counters when returning to the tab
   useEffect(() => {
@@ -119,6 +142,10 @@ export default function Explorer({
   const choose = useCallback((id: string | null) => {
     if (id !== null && !isBuilding(id)) return;
     setSelected(id);
+    if (id) {
+      const idx = locationIds.indexOf(id);
+      if (idx >= 0) setSpotlightIndex(idx);
+    }
     setShowMap(false);
     const url = new URL(window.location.href);
     if (id) url.searchParams.set("lokasi", id);
@@ -134,6 +161,17 @@ export default function Explorer({
       choose(next);
     },
     [selected, choose],
+  );
+
+  const stepSpotlight = useCallback(
+    (delta: number) => {
+      if (selected) {
+        stepLocation(delta);
+        return;
+      }
+      setSpotlightIndex((prev) => (prev + delta + locationIds.length) % locationIds.length);
+    },
+    [selected, stepLocation],
   );
 
   function camera(kind: "in" | "out" | "reset" | "north") {
@@ -205,7 +243,7 @@ export default function Explorer({
     document.body.style.overflow = "hidden";
     const siblingElements = [
       ...document.querySelectorAll<HTMLElement>(
-        ".global-header,.global-footer,.featured-section,.help-band,.skip-link",
+        ".global-header,.sidebar-rail,.global-footer,.featured-section,.help-band,.skip-link",
       ),
     ];
     siblingElements.forEach((el) => {
@@ -232,6 +270,33 @@ export default function Explorer({
               ? "DESA · SENJA"
               : "DESA INTERAKTIF";
 
+  const darkCardHref =
+    isAdminScoped && ownInstitution
+      ? `/admin/${ownInstitution.id}`
+      : isSuperAdmin
+        ? "/admin/super"
+        : auth.role === "petugas"
+          ? "/pendampingan"
+          : "/dasbor";
+
+  const darkCardTitle =
+    isAdminScoped && ownInstitution
+      ? `Kelola ${ownInstitution.shortName}`
+      : isSuperAdmin
+        ? "Kendali Super Admin"
+        : auth.role === "petugas"
+          ? "Meja Petugas Aktif"
+          : "Wujudkan Legalitas Usaha";
+
+  const darkCardSubtitle =
+    isAdminScoped && ownInstitution
+      ? "Verifikasi berkas masuk & proses antrean instansi Anda."
+      : isSuperAdmin
+        ? "Pantau seluruh 5 instansi, permohonan, dan audit sistem."
+        : auth.role === "petugas"
+          ? "Tanggapi konsultasi & pertanyaan pelaku UMKM."
+          : "Daftarkan UMKM, unggah berkas, dan lacak progres izin.";
+
   return (
     <section
       className={
@@ -248,12 +313,18 @@ export default function Explorer({
     >
       <div className="explorer-stage">
         <div className="contours" aria-hidden="true" />
+        <div className="hero-pillars" aria-hidden="true">
+          <span>TERPADU</span>
+          <span>TRANSPARAN</span>
+          <span>5 INSTANSI</span>
+          <span>UMKM DIGITAL</span>
+        </div>
+
         <div className="hero-copy">
           {isAdminScoped && ownInstitution ? (
             <>
               <div className="atlas-kicker">
-                <span />
-                WORKSPACE 3D · {ownInstitution.code}
+                WORKSPACE 3D <span /> {ownInstitution.code} <span /> TERISOLASI
               </div>
               <h1>
                 Gedung
@@ -266,18 +337,19 @@ export default function Explorer({
               </p>
               <div className="hero-actions">
                 <Link className="primary-action" href={`/admin/${ownInstitution.id}`}>
-                  <Landmark size={16} />
                   Dasbor {ownInstitution.shortName}
                   <ArrowRight size={15} />
                 </Link>
                 {authorizedBuildingId && (
                   <button
                     type="button"
-                    className="hero-text-link hero-inline-btn"
+                    className="hero-secondary-orb"
                     onClick={() => choose(authorizedBuildingId)}
                   >
-                    Fokus gedung Anda
-                    <ArrowUpRight size={15} />
+                    <span className="orb-circle" aria-hidden="true">
+                      <MapPin size={14} />
+                    </span>
+                    <span>Fokus gedung Anda</span>
                   </button>
                 )}
               </div>
@@ -285,8 +357,7 @@ export default function Explorer({
           ) : isSuperAdmin ? (
             <>
               <div className="atlas-kicker">
-                <span />
-                SUPER ADMIN · KENDALI LINTAS INSTANSI
+                SUPER ADMIN <span /> LINTAS INSTANSI <span /> AUDIT
               </div>
               <h1>
                 Pantau Desa
@@ -299,25 +370,25 @@ export default function Explorer({
               </p>
               <div className="hero-actions">
                 <Link className="primary-action" href="/admin/super">
-                  <ShieldCheck size={16} />
                   Dasbor Super Admin
                   <ArrowRight size={15} />
                 </Link>
                 <button
                   type="button"
-                  className="hero-text-link hero-inline-btn"
+                  className="hero-secondary-orb"
                   onClick={() => setShowMap(true)}
                 >
-                  Pilih gedung 3D
-                  <ArrowUpRight size={15} />
+                  <span className="orb-circle" aria-hidden="true">
+                    <Compass size={14} />
+                  </span>
+                  <span>Pilih gedung 3D</span>
                 </button>
               </div>
             </>
           ) : (
             <>
               <div className="atlas-kicker">
-                <span />
-                ATLAS LAYANAN UMKM
+                PERIZINAN <span /> LAYANAN <span /> UMKM
               </div>
               <h1>
                 Jelajahi Desa
@@ -325,8 +396,8 @@ export default function Explorer({
                 <em>Civitown.</em>
               </h1>
               <p>
-                Temukan panduan perizinan, pengajuan layanan usaha, dan pendampingan
-                instansi di satu desa digital interaktif.
+                Navigasi visual 3D untuk legalitas usaha, sertifikasi produk, dan pendampingan
+                instansi pemerintah dalam satu tempat yang tenang dan terarah.
               </p>
               <div className="hero-actions">
                 <button
@@ -337,13 +408,14 @@ export default function Explorer({
                       denah.current?.scrollIntoView({ block: "nearest" });
                   }}
                 >
-                  <Compass size={17} />
                   Mulai jelajah
                   <ArrowRight size={16} />
                 </button>
-                <Link className="hero-text-link" href="/layanan">
-                  Lihat direktori
-                  <ArrowUpRight size={15} />
+                <Link className="hero-secondary-orb" href="/layanan">
+                  <span className="orb-circle" aria-hidden="true">
+                    <BookOpen size={14} />
+                  </span>
+                  <span>Lihat direktori</span>
                 </Link>
               </div>
             </>
@@ -357,7 +429,7 @@ export default function Explorer({
             command={command}
             atmosphere={atmosphere}
             stats={stats}
-            authorizedBuildingId={authorizedBuildingId}
+            managedBuildingIds={managedBuildingIds}
             isAdminScoped={isAdminScoped}
             isSuperAdmin={isSuperAdmin}
             onReady={ready}
@@ -383,11 +455,11 @@ export default function Explorer({
             >
               <span>U</span>
               <svg width="20" height="23" viewBox="0 0 23 27" aria-hidden="true">
-                <path d="m11.5 1 6.8 22-6.8-5.3Z" fill="#2d5a47" />
+                <path d="m11.5 1 6.8 22-6.8-5.3Z" fill="#23332b" />
                 <path
                   d="m11.5 1-6.8 22 6.8-5.3Z"
-                  fill="#b9ccb3"
-                  stroke="#2d5a47"
+                  fill="#cbbda7"
+                  stroke="#23332b"
                   strokeWidth=".7"
                 />
               </svg>
@@ -396,11 +468,11 @@ export default function Explorer({
             <div className="map-north" aria-hidden="true">
               <span>U</span>
               <svg width="20" height="23" viewBox="0 0 23 27">
-                <path d="m11.5 1 6.8 22-6.8-5.3Z" fill="#2d5a47" />
+                <path d="m11.5 1 6.8 22-6.8-5.3Z" fill="#23332b" />
                 <path
                   d="m11.5 1-6.8 22 6.8-5.3Z"
-                  fill="#b9ccb3"
-                  stroke="#2d5a47"
+                  fill="#cbbda7"
+                  stroke="#23332b"
                   strokeWidth=".7"
                 />
               </svg>
@@ -469,7 +541,7 @@ export default function Explorer({
                 <span
                   className="panel-number"
                   style={{
-                    backgroundColor: isSelectedLocked ? "#748279" : locations[selected].ink,
+                    backgroundColor: isSelectedLocked ? "#7c776e" : locations[selected].ink,
                   }}
                 >
                   {isSelectedLocked ? <Lock size={11} aria-hidden="true" /> : locations[selected].number}
@@ -676,7 +748,7 @@ export default function Explorer({
           <div ref={mapMenu} className="map-menu-wrap">
             <LocationMenu
               selected={selected}
-              authorizedBuildingId={authorizedBuildingId}
+              managedBuildingIds={managedBuildingIds}
               isAdminScoped={isAdminScoped}
               onSelect={choose}
               onClose={() => {
@@ -686,6 +758,123 @@ export default function Explorer({
             />
           </div>
         )}
+      </div>
+
+      {/* Floating Editorial Bento Dock inspired by reference luxury composition */}
+      <div className="hero-dock" aria-label="Ringkasan interaktif CIVITOWN">
+        {/* Card 1: Featured / Selected Building Spotlight */}
+        <div className="dock-card dock-feature">
+          <div className="dock-thumb">
+            <span className="dock-pill">
+              {isAdminScoped && spotlightId === authorizedBuildingId
+                ? "GEDUNG ANDA"
+                : isSpotlightLocked
+                  ? "INFO PUBLIK"
+                  : "GEDUNG UNGGULAN"}
+            </span>
+            <Image
+              src={`/world/${spotlightId}.webp`}
+              alt=""
+              width={180}
+              height={120}
+              className="dock-thumb-img"
+            />
+          </div>
+          <div className="dock-feature-body">
+            <div className="dock-feature-head">
+              <strong className="dock-feature-title">{buildings[spotlightId].name}</strong>
+              <span className="dock-counter">
+                {String(spotlightOrder).padStart(2, "0")} / 0{locationIds.length}
+              </span>
+            </div>
+            <p>{spotlightInst.description}</p>
+            <div className="dock-feature-foot">
+              <button
+                type="button"
+                className="dock-focus-link"
+                onClick={() => choose(spotlightId)}
+              >
+                {selected === spotlightId ? "Sedang difokuskan" : "Fokus di peta 3D"}
+                <ArrowRight size={13} />
+              </button>
+              <div className="dock-nav-group">
+                <div className="dock-bars" aria-hidden="true">
+                  {locationIds.map((id) => (
+                    <span key={id} data-active={id === spotlightId ? "true" : "false"} />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="dock-circle-btn"
+                  aria-label="Sorotan gedung sebelumnya"
+                  onClick={() => stepSpotlight(-1)}
+                >
+                  <ArrowLeft size={13} />
+                </button>
+                <button
+                  type="button"
+                  className="dock-circle-btn is-dark"
+                  aria-label="Sorotan gedung berikutnya"
+                  onClick={() => stepSpotlight(1)}
+                >
+                  <ArrowRight size={13} />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2: Frosted Civic Metrics Strip */}
+        <div className="dock-card dock-metrics" aria-label="Statistik layanan CIVITOWN">
+          <div className="dock-metric-item">
+            <Landmark size={18} strokeWidth={1.6} aria-hidden="true" />
+            <strong>05</strong>
+            <span>Instansi Terpadu</span>
+          </div>
+          <div className="dock-metric-item">
+            <FileCheck2 size={18} strokeWidth={1.6} aria-hidden="true" />
+            <strong>07</strong>
+            <span>Layanan UMKM</span>
+          </div>
+          <div className="dock-metric-item">
+            <ShieldCheck size={18} strokeWidth={1.6} aria-hidden="true" />
+            <strong>{String(totalScopedPending).padStart(2, "0")}</strong>
+            <span>
+              {isAdminScoped && ownInstitution
+                ? `Antrean ${ownInstitution.code}`
+                : isSuperAdmin
+                  ? "Total Antrean"
+                  : auth.role === "warga"
+                    ? "Ajuan Aktif Anda"
+                    : "Akses Terpadu"}
+            </span>
+          </div>
+        </div>
+
+        {/* Card 3: Dark Obsidian-Pine Spotlight CTA Card */}
+        <Link href={darkCardHref} className="dock-card dock-cta">
+          <div className="dock-cta-top">
+            <span className="dock-cta-orb">
+              <Image
+                src={
+                  isAdminScoped && authorizedBuildingId
+                    ? `/world/${authorizedBuildingId}.webp`
+                    : "/world/overview.webp"
+                }
+                alt=""
+                width={38}
+                height={38}
+              />
+            </span>
+            <span className="dock-cta-arrow" aria-hidden="true">
+              <ArrowUpRight size={16} />
+            </span>
+          </div>
+          <div className="dock-cta-copy">
+            <strong>{darkCardTitle}</strong>
+            <span>{darkCardSubtitle}</span>
+          </div>
+        </Link>
       </div>
 
       <div className="map-bar">
@@ -698,7 +887,7 @@ export default function Explorer({
               <i
                 style={{
                   backgroundColor: isSelectedLocked
-                    ? "#748279"
+                    ? "#7c776e"
                     : locations[item.buildingId].ink,
                 }}
               />
@@ -711,7 +900,7 @@ export default function Explorer({
               Workspace {ownInstitution.shortName}
             </span>
           ) : (
-            <span>5 lokasi layanan</span>
+            <span>{locationIds.length} lokasi layanan</span>
           )}
         </div>
         <div className="bar-right">

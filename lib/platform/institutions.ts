@@ -1,4 +1,4 @@
-import type { BuildingId, InstitutionId, ServiceId } from "@/data/catalog";
+import { buildings, type BuildingId, type InstitutionId, type ServiceId } from "../../data/catalog.ts";
 
 export interface InstitutionDefinition {
   id: InstitutionId;
@@ -86,17 +86,17 @@ export const institutions: Record<InstitutionId, InstitutionDefinition> = {
     code: "DLH",
     name: "Dinas Lingkungan Hidup",
     shortName: "Dinas Lingkungan Hidup",
-    buildingId: "halal",
+    buildingId: "lingkungan",
     color: "#5a7870",
     description:
       "Penilaian pengelolaan lingkungan UMKM (SPPL), pemeriksaan sanitasi limbah produksi, dan fasilitasi kepatuhan produksi halal.",
-    address: "Jl. Kanal Hijau No. 04, Paviliun Halal & Lingkungan CIVITOWN",
+    address: "Rumah Lingkungan, Desa CIVITOWN",
     phone: "(024) 841-0404",
     email: "sppl@dlh.civitown.id",
     serviceHours: "Senin–Jumat, 08.00–15.30 WIB",
     serviceIds: ["lingkungan", "halal"],
-    officialPortalLabel: "Amdalnet & SIHALAL",
-    officialPortalUrl: "https://ptsp.halal.go.id/",
+    officialPortalLabel: "Amdalnet",
+    officialPortalUrl: "https://amdalnet.menlhk.go.id/",
     defaultAdminUsername: "admin.dlh",
     defaultAdminName: "Hendra Wijaya",
     defaultAdminTitle: "Pengawas Lingkungan & SPPL",
@@ -106,11 +106,11 @@ export const institutions: Record<InstitutionId, InstitutionDefinition> = {
     code: "PUPR",
     name: "Dinas Pekerjaan Umum dan Penataan Ruang",
     shortName: "Dinas PUPR",
-    buildingId: "informasi",
+    buildingId: "bangunan",
     color: "#8b713c",
     description:
       "Verifikasi teknis tata ruang usaha, kelayakan bangunan tempat produksi, dan rekomendasi Persetujuan Bangunan Gedung (PBG/SLF).",
-    address: "Jl. Alun-Alun Utara No. 05, Balai Informasi & Tata Ruang CIVITOWN",
+    address: "Balai Tata Ruang, Desa CIVITOWN",
     phone: "(024) 841-0505",
     email: "pbg@pupr.civitown.id",
     serviceHours: "Senin–Jumat, 08.00–15.30 WIB",
@@ -131,13 +131,9 @@ export const institutionList: InstitutionDefinition[] = [
   institutions.pupr,
 ];
 
-export const institutionByBuilding: Record<BuildingId, InstitutionDefinition> = {
-  perizinan: institutions.dpmptsp,
-  umkm: institutions["dinas-umkm"],
-  pangan: institutions.dinkes,
-  halal: institutions.dlh,
-  informasi: institutions.pupr,
-};
+export const institutionByBuilding = Object.fromEntries(
+  Object.entries(buildings).map(([id, building]) => [id, institutions[building.institutionId]]),
+) as Record<BuildingId, InstitutionDefinition>;
 
 export function isInstitutionId(value: string): value is InstitutionId {
   return Object.hasOwn(institutions, value);

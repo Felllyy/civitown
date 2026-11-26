@@ -35,7 +35,7 @@ test("central auth portal, role persistence across 3D village navigation, strict
   await expect(page.locator("form").getByRole("alert")).toContainText(/bukan administrator untuk Dinas Kesehatan/i);
   await expect(page).toHaveURL(/\/masuk/);
 
-  // 3. Citizen registers via Central Portal -> explores all 5 buildings unlocked, zero admin UI
+  // 3. Citizen registers via Central Portal -> explores all 7 buildings unlocked, zero admin UI
   await page.getByRole("tab", { name: "Masyarakat / UMKM" }).click();
   await page.getByRole("button", { name: "Daftar Baru" }).click();
   const citizenUser = "rbac-" + randomUUID().slice(0, 8);
@@ -45,7 +45,7 @@ test("central auth portal, role persistence across 3D village navigation, strict
   await page.getByRole("button", { name: "Buat Akun & Masuk ke Desa" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("#desa")).toHaveAttribute("data-user-role", "warga");
-  for (const id of ["perizinan", "umkm", "pangan", "halal", "informasi"]) {
+  for (const id of ["perizinan", "umkm", "pangan", "halal", "informasi", "bangunan", "lingkungan"]) {
     await expect(page.locator(`[data-building="${id}"]`)).toHaveAttribute("data-locked", "false");
   }
   await expect(page.getByRole("link", { name: "Dasbor UMKM" })).toBeVisible();
@@ -79,11 +79,12 @@ test("central auth portal, role persistence across 3D village navigation, strict
   await expect(page.locator("#desa")).toHaveAttribute("data-user-institution", "dpmptsp");
   await expect(page.locator(".global-header")).toHaveAttribute("data-auth-role", "admin_instansi");
   await expect(page.getByRole("link", { name: "Dasbor UMKM" })).toHaveCount(0);
-  // Own building auto-focused & authorized; other 4 buildings locked
+  // The primary building is focused and both DPMPTSP buildings are authorized.
   await expect(page.locator('[data-building-panel="perizinan"]')).toBeVisible();
   await expect(page.locator('[data-building="perizinan"]')).toHaveAttribute("data-authorized", "true");
   await expect(page.locator('[data-building="perizinan"]')).toHaveAttribute("data-locked", "false");
-  for (const lockedId of ["umkm", "pangan", "halal", "informasi"]) {
+  await expect(page.locator('[data-building="informasi"]')).toHaveAttribute("data-authorized", "true");
+  for (const lockedId of ["umkm", "pangan", "halal", "bangunan", "lingkungan"]) {
     await expect(page.locator(`[data-building="${lockedId}"]`)).toHaveAttribute("data-locked", "true");
   }
 
@@ -127,6 +128,10 @@ test("central auth portal, role persistence across 3D village navigation, strict
   };
   expect(mapStatsJson.role).toBe("admin_instansi");
   expect(mapStatsJson.institutionId).toBe("dpmptsp");
+  expect(Object.keys(mapStatsJson.stats)).toHaveLength(7);
+  expect(mapStatsJson.stats.informasi.locked).toBe(false);
+  expect(mapStatsJson.stats.lingkungan.locked).toBe(true);
+  expect(mapStatsJson.stats.bangunan.locked).toBe(true);
   expect(mapStatsJson.stats.perizinan.locked).toBe(false);
   expect(mapStatsJson.stats.pangan.locked).toBe(true);
   expect(mapStatsJson.stats.pangan.pendingApplications).toBe(0);
@@ -165,7 +170,7 @@ test("central auth portal, role persistence across 3D village navigation, strict
   await page.getByRole("navigation", { name: "Navigasi utama" }).getByRole("link", { name: "Jelajahi Desa" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("#desa")).toHaveAttribute("data-user-role", "super_admin");
-  for (const id of ["perizinan", "umkm", "pangan", "halal", "informasi"]) {
+  for (const id of ["perizinan", "umkm", "pangan", "halal", "informasi", "bangunan", "lingkungan"]) {
     await expect(page.locator(`[data-building="${id}"]`)).toHaveAttribute("data-locked", "false");
     await expect(page.locator(`[data-building="${id}"]`)).toHaveAttribute("data-authorized", "true");
   }

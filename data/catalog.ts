@@ -19,19 +19,36 @@ export const buildings = {
   },
   halal: {
     name: "Paviliun Halal",
-    purpose: "Fasilitasi sertifikasi halal (SIHALAL) dan persetujuan pengelolaan lingkungan (SPPL) UMKM.",
-    agencyId: "dlh",
-    institutionId: "dlh",
+    purpose: "Panduan sertifikasi halal, persiapan dokumen, dan rujukan ke SIHALAL BPJPH.",
+    agencyId: "bpjph",
+    institutionId: "dinas-umkm",
   },
   informasi: {
     name: "Balai Informasi",
-    purpose: "Persyaratan bangunan (PBG/SLF), tata ruang usaha, klasifikasi KBLI, dan informasi terpadu.",
+    purpose: "Informasi bidang usaha, klasifikasi KBLI, dan pemetaan kebutuhan perizinan UMKM.",
+    agencyId: "oss",
+    institutionId: "dpmptsp",
+  },
+  bangunan: {
+    name: "Balai Tata Ruang",
+    purpose: "Panduan persyaratan bangunan tempat usaha, PBG/SLF, dan kesesuaian tata ruang.",
     agencyId: "pupr",
     institutionId: "pupr",
+  },
+  lingkungan: {
+    name: "Rumah Lingkungan",
+    purpose: "Informasi SPPL dan pendampingan pengelolaan serta pemantauan lingkungan usaha.",
+    agencyId: "dlh",
+    institutionId: "dlh",
   },
 } as const;
 
 export type BuildingId = keyof typeof buildings;
+
+export function isVillageLocationPath(path: string) {
+  const prefix = "/?lokasi=";
+  return path.startsWith(prefix) && Object.hasOwn(buildings, path.slice(prefix.length));
+}
 
 export type InstitutionId = "dpmptsp" | "dinas-umkm" | "dinkes" | "dlh" | "pupr";
 
@@ -289,7 +306,7 @@ export const services: Service[] = [
     verifiedAt: "2026-11-22",
   }),
   service("bangunan", {
-    buildingId: "informasi",
+    buildingId: "bangunan",
     institutionId: "pupr",
     agencyId: "pupr",
     title: "Persyaratan Bangunan (PBG & Tata Ruang)",
@@ -327,7 +344,7 @@ export const services: Service[] = [
     verifiedAt: "2026-11-22",
   }),
   service("lingkungan", {
-    buildingId: "halal",
+    buildingId: "lingkungan",
     institutionId: "dlh",
     agencyId: "dlh",
     title: "Persetujuan Lingkungan (SPPL UMKM)",

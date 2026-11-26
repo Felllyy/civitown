@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Header from "@/components/navigation/Header";
+import SidebarRail from "@/components/navigation/SidebarRail";
 import Brand from "@/components/navigation/Brand";
 import { AuthProvider } from "@/lib/auth/context";
 import { getCurrentAuth } from "@/lib/auth/session";
@@ -28,19 +29,22 @@ export default async function RootLayout({
             Langsung ke konten
           </a>
           <Header auth={auth} />
-          <div id="konten" tabIndex={-1}>
-            {children}
-          </div>
-          <footer className="global-footer">
-            <div className="shell footer-inner">
-              <Brand />
-              <p>
-                Platform terpadu pelayanan perizinan dan pendampingan UMKM Indonesia.
-                <br />
-                Izin dan sertifikat diterbitkan oleh instansi berwenang.
-              </p>
+          <SidebarRail auth={auth} />
+          <div className="app-workspace">
+            <div id="konten" tabIndex={-1}>
+              {children}
             </div>
-          </footer>
+            <footer className="global-footer">
+              <div className="shell footer-inner">
+                <Brand />
+                <p>
+                  Platform terpadu pelayanan perizinan dan pendampingan UMKM Indonesia.
+                  <br />
+                  Izin dan sertifikat diterbitkan oleh instansi berwenang.
+                </p>
+              </div>
+            </footer>
+          </div>
         </AuthProvider>
       </body>
     </html>

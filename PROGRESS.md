@@ -3,7 +3,13 @@
 ## Current Status
 CIVITOWN is an integrated **role-aware 3D UMKM licensing & multi-institution government service platform** fronted by a **Central Authentication Portal (`/masuk`)**, unified server-verified RBAC/IBAC session architecture, a **Role-Aware 3D Village environment**, citizen UMKM dashboard (`/dasbor`), 5 isolated Institution Admin dashboards (`/admin/[institution]`), and a cross-institution **Super Admin dashboard (`/admin/super`)**.
 
-## Latest Milestone — Unified Auth, Central Portal & Role-Aware 3D Village
+## Seven service buildings
+
+Each directory service has its own selectable building, thumbnail, map pin and camera destination. The original five locations retain their numbers. Balai Tata Ruang (06) serves PBG and spatial planning. Rumah Lingkungan (07) serves SPPL. Both stand on the northern terrace.
+
+The five institution dashboards aggregate their buildings. For example, DPMPTSP manages Pusat Perizinan and Balai Informasi. An application appears at the building handling its current review stage.
+
+## Unified Auth, Central Portal & Role-Aware 3D Village
 
 ### 1. Root-Cause Fix for Admin → Citizen Role Reversion
 - **Root Cause Identified**:
@@ -23,13 +29,13 @@ CIVITOWN is an integrated **role-aware 3D UMKM licensing & multi-institution gov
   - **Super Admin** (cross-institution governance via `super_admins` & `super_admin_sessions` tables in `lib/platform/store.ts`)
 
 ### 3. Role-Aware 3D Village (`components/home/Explorer.tsx`, `components/world/`)
-- **Masyarakat / UMKM (`warga`)**: All 5 buildings unlocked; public info, services, and citizen's own active submission badges; zero admin login buttons.
+- **Masyarakat / UMKM (`warga`)**: Citizens can explore all seven service buildings and see counters for their own submissions.
 - **Admin Instansi (`admin_instansi`)**:
-  - Camera automatically focuses on their institution's building on entering `/`.
-  - Own building receives vibrant material highlight + persistent emerald architectural `SelectionBeacon` + live operational pending/doc counters + `Dasbor [Instansi]` shortcut.
-  - The other 4 buildings are visually dimmed in Three.js (`#9ba59f`, higher roughness) with `🔒 Terkunci` pin indicators.
+  - Camera automatically focuses on their institution’s primary building on entering `/`.
+  - Buildings managed by the institution show an emerald highlight, live review counters and a dashboard shortcut.
+  - Buildings managed by other institutions are visually dimmed in Three.js (`#9ba59f`, higher roughness) with `🔒 Terkunci` pin indicators.
   - Clicking a locked building opens a read-only public info panel with an informative `"Di Luar Kewenangan Instansi"` banner, disabled management control (`Kelola Terkunci`), zero leaked queue counts, and a 1-click return button to their own building.
-- **Super Admin (`super_admin`)**: Full unlocked access to all 5 buildings with live counters and direct links to `/admin/[institution]` and `/admin/super`.
+- **Super Admin (`super_admin`)**: Full unlocked access to all seven buildings with live counters and direct links to `/admin/[institution]` and `/admin/super`.
 
 ### 4. Full-Stack RBAC + IBAC Enforcement & Super Admin (`/admin/super`, `/api/*`)
 - Protected APIs:

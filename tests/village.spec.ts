@@ -7,6 +7,8 @@ const buildings = {
   pangan: "Layanan Pangan",
   halal: "Paviliun Halal",
   informasi: "Balai Informasi",
+  bangunan: "Balai Tata Ruang",
+  lingkungan: "Rumah Lingkungan",
 };
 
 async function blockGraphics(page: Page) {
@@ -19,24 +21,25 @@ async function blockGraphics(page: Page) {
   });
 }
 
-async function signInCitizen(page: Page) {
+async function signInCitizen(page: Page, destination = "/") {
   const username = "warga-" + randomUUID().slice(0, 8);
-  await page.goto("/masuk");
+  if (destination === "/") await page.goto("/masuk");
   await page.getByRole("button", { name: "Daftar Baru" }).click();
   await page.getByLabel("Nama Lengkap / Panggilan").fill("Warga Desa");
   await page.getByLabel("Nama Pengguna").fill(username);
   await page.getByLabel("Kata Sandi", { exact: true }).fill("PasswordDesa2026!");
   await page.getByRole("button", { name: "Buat Akun & Masuk ke Desa" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(destination);
 }
 
-test("five labelled camera targets connect to their own service guides", async ({ page }) => {
+test("seven labelled camera targets connect to their own service guides", async ({ page }) => {
   const failures: string[] = [];
   page.on("pageerror", error => failures.push(error.message));
   page.on("console", message => { if (message.type() === "error") failures.push(message.text()); });
   await signInCitizen(page);
   const scene = page.locator("[data-scene-state]");
   await expect(scene).toHaveAttribute("data-scene-state", "3d", { timeout: 25_000 });
+  await expect(page.locator("[data-building]")).toHaveCount(7);
   for (const [id, name] of Object.entries(buildings)) {
     const pin = page.locator('[data-building="' + id + '"]');
     await expect(pin).toHaveAttribute("data-locked", "false");
@@ -109,6 +112,28 @@ test("illustrated map, deep links, zoom-free navigation and search", async ({ pa
   await expect(page.getByRole("heading", { name: "Layanan Pangan", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Tutup informasi bangunan" }).click();
   await expect(page).not.toHaveURL(/lokasi=/);
+});
+
+test("each directory card has its own building artwork and map destination", async ({ page }) => {
+  await blockGraphics(page);
+  await page.goto("/layanan");
+  for (const [id, name] of Object.entries(buildings)) {
+    const card = page.locator(`[data-service="${id}"]`);
+    await expect(card.locator("img")).toHaveAttribute("src", new RegExp(encodeURIComponent("/world/" + id + ".webp")));
+    await expect(card.getByRole("link", {name: "Lihat " + name + " di desa"})).toHaveAttribute("href", "/?lokasi=" + id);
+  }
+  await page.locator('[data-service="lingkungan"]').getByRole("link", {name:"Lihat Rumah Lingkungan di desa"}).click();
+  await expect(page).toHaveURL(/\/masuk\?kembali=/);
+  await signInCitizen(page, "/?lokasi=lingkungan");
+  await expect(page.locator('[data-building-panel="lingkungan"]')).toBeVisible();
+  await expect(page.locator("[data-scene-state]")).toHaveAttribute("data-scene-state", "2d");
+  await expect(page.locator("[data-building]")).toHaveCount(7);
+  await page.getByRole("button", {name:"Denah desa"}).click();
+  await page.getByRole("button", {name:"Fokus ke Balai Tata Ruang"}).click();
+  const panel = page.locator('[data-building-panel="bangunan"]');
+  await expect(panel.getByRole("link",{name:"Buka panduan"})).toHaveAttribute("href","/layanan/bangunan");
+  await panel.getByRole("link",{name:"Buka panduan"}).click();
+  await expect(page.locator('main[data-service="bangunan"] img').first()).toHaveAttribute("src", /bangunan.webp/);
 });
 
 test("directory keeps text, filters and history in sync", async ({ page }) => {
