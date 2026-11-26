@@ -69,15 +69,15 @@ export default async function AssistancePage({ searchParams }: { searchParams: P
   const statusFilter = Object.hasOwn(statusLabels, query.status || "") ? query.status : undefined;
   const visible = staff && statusFilter ? entries.filter((entry) => entry.status === statusFilter) : entries;
   return <main className={styles.page}><Breadcrumb current="Pendampingan"/>
-    <header className={styles.intro}><span className={styles.eyebrow}><MessagesSquare size={15}/> Pendampingan CIVITOWN</span>
+    <header className={styles.intro} data-animate="mask" data-delay="0"><span className={styles.eyebrow}><MessagesSquare size={15}/> Pendampingan CIVITOWN</span>
       <h1>{staff ? "Meja petugas" : "Ruang pendampingan"}</h1>
       <p>{staff ? "Tinjau permohonan warga, jawab pertanyaan, dan perbarui status pendampingan." : "Butuh arahan untuk legalitas usaha? Ceritakan kebutuhan Anda dan ikuti tanggapan petugas CIVITOWN."}</p></header>
-    {staff ? <section className={styles.card}><div className={styles.sectionTitle}><Inbox size={21}/><h2>Antrean permohonan</h2><span className={styles.count}>{entries.length}</span></div>
+    {staff ? <section className={styles.card} data-animate="rise" data-delay="60"><div className={styles.sectionTitle}><Inbox size={21}/><h2>Antrean permohonan</h2><span className={styles.count}>{entries.length}</span></div>
       <form className={styles.filters}><label htmlFor="status">Filter status</label><select id="status" name="status" defaultValue={statusFilter ?? ""}><option value="">Semua status</option>{Object.entries(statusLabels).map(([id, text]) => <option value={id} key={id}>{text}</option>)}</select><button className={styles.secondary}>Terapkan</button></form>
       <History entries={visible} staff/></section> : <>
-      {account && <nav className={styles.roomNav} aria-label="Isi ruang pendampingan"><a href="#formulir"><Plus size={16}/>Ajukan permohonan</a><a href="#riwayat"><ArrowDown size={15}/>Riwayat ({entries.length})</a><Link href="/akun"><UserRound size={15}/>{account.name}</Link></nav>}
+      {account && <nav className={styles.roomNav} aria-label="Isi ruang pendampingan" data-animate="rise" data-delay="50"><a href="#formulir"><Plus size={16}/>Ajukan permohonan</a><a href="#riwayat"><ArrowDown size={15}/>Riwayat ({entries.length})</a><Link href="/akun"><UserRound size={15}/>{account.name}</Link></nav>}
       <div className={styles.layout}>
-        <section className={styles.card} id="formulir"><span className={styles.iconTile}><NotebookPen size={23} strokeWidth={1.7}/></span>
+        <section className={styles.card} id="formulir" data-animate="card" data-delay="70"><span className={styles.iconTile}><NotebookPen size={23} strokeWidth={1.7}/></span>
           <h2>{account ? "Ajukan permohonan" : "Mulai pendampingan"}</h2>
           <p className={styles.cardLead}>{account ? "Tuliskan satu kebutuhan usaha agar petugas dapat menanggapi dengan tepat." : "Masuk dengan akun warga untuk mengirim pertanyaan dan memantau jawabannya."}</p>
           {account ? <RequestForm options={services.map(({ id, title }) => ({ id, title }))} preset={preset?.id ?? ""} actionKey={randomUUID()}/> : <>
@@ -87,7 +87,7 @@ export default async function AssistancePage({ searchParams }: { searchParams: P
           </>}
         </section><Steps/>
       </div>
-      {account && <section className={styles.historySection} id="riwayat"><div className={styles.sectionTitle}><ClipboardList size={21}/><h2>Riwayat permohonan</h2><span className={styles.count}>{entries.length}</span></div><History entries={entries} staff={false}/></section>}
+      {account && <section className={styles.historySection} id="riwayat" data-animate="rise"><div className={styles.sectionTitle}><ClipboardList size={21}/><h2>Riwayat permohonan</h2><span className={styles.count}>{entries.length}</span></div><History entries={entries} staff={false}/></section>}
     </>}
   </main>;
 }

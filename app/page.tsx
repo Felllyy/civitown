@@ -88,7 +88,7 @@ export default async function Home({
         {adminInst ? (
           <>
             <section className="featured-section" aria-labelledby="featured-title">
-              <div className="section-intro">
+              <div className="section-intro" data-animate="mask">
                 <div>
                   <div className="section-tag">
                     <Landmark size={13} />
@@ -104,8 +104,9 @@ export default async function Home({
                   <ArrowRight size={16} />
                 </Link>
               </div>
+              <div className="section-rule" data-animate="line" aria-hidden="true" />
               <div className="admin-service-grid">
-                {adminServices.map((service) => {
+                {adminServices.map((service, index) => {
                   const hasIllustration =
                     service.buildingId === "perizinan" ||
                     service.buildingId === "umkm" ||
@@ -118,6 +119,8 @@ export default async function Home({
                       className={"feature-card feature-" + service.buildingId}
                       href={service.actions.guide}
                       key={service.id}
+                      data-animate="card"
+                      data-delay={String(index * 80)}
                     >
                       <div className="card-art">
                         <div className="atlas-grid" />
@@ -149,7 +152,7 @@ export default async function Home({
               </div>
             </section>
 
-            <section className="help-band">
+            <section className="help-band" data-animate="rise">
               <span className="help-symbol">
                 <ShieldCheck size={24} />
               </span>
@@ -171,7 +174,7 @@ export default async function Home({
           <>
             {/* ASYMMETRICAL EDITORIAL SHOWCASE: 1 Featured Lead + 2 Stacked Duo */}
             <section className="featured-section" aria-labelledby="featured-title">
-              <div className="section-intro">
+              <div className="section-intro" data-animate="mask">
                 <div>
                   <div className="section-tag">
                     <BookOpen size={13} />
@@ -186,10 +189,11 @@ export default async function Home({
                   <ArrowRight size={16} />
                 </Link>
               </div>
+              <div className="section-rule" data-animate="line" aria-hidden="true" />
 
               <div className="editorial-bento">
                 {/* Large Lead Editorial Card */}
-                <article className="editorial-lead feature-perizinan">
+                <article className="editorial-lead feature-perizinan" data-animate="card" data-delay="0">
                   <div className="lead-art">
                     <div className="atlas-grid" />
                     <Image
@@ -197,6 +201,7 @@ export default async function Home({
                       src="/illustrations/perizinan.webp"
                       width={620}
                       height={460}
+                      data-parallax="14"
                       sizes="(max-width: 900px) 92vw, 48vw"
                     />
                     <span className="art-label">
@@ -233,13 +238,14 @@ export default async function Home({
 
                 {/* Right Stacked Editorial Duo */}
                 <div className="editorial-duo">
-                  <Link href={umkmService.actions.guide} className="duo-card feature-umkm">
+                  <Link href={umkmService.actions.guide} className="duo-card feature-umkm" data-animate="card" data-delay="90">
                     <div className="duo-art">
                       <Image
                         alt=""
                         src="/world/umkm.webp"
                         width={220}
                         height={160}
+                        data-parallax="10"
                       />
                     </div>
                     <div className="duo-body">
@@ -257,13 +263,14 @@ export default async function Home({
                     </span>
                   </Link>
 
-                  <Link href={panganService.actions.guide} className="duo-card feature-pangan">
+                  <Link href={panganService.actions.guide} className="duo-card feature-pangan" data-animate="card" data-delay="170">
                     <div className="duo-art">
                       <Image
                         alt=""
                         src="/world/pangan.webp"
                         width={220}
                         height={160}
+                        data-parallax="10"
                       />
                     </div>
                     <div className="duo-body">
@@ -284,12 +291,12 @@ export default async function Home({
               </div>
 
               {/* ARCHITECTURAL INDEX ROWS (Buildings 04–07) */}
-              <div className="village-index" aria-label="Gedung layanan lainnya di Desa Civitown">
-                {directoryIndexServices.map((svc) => {
+              <div className="village-index" aria-label="Gedung layanan lainnya di Desa Civitown" data-animate="rise">
+                {directoryIndexServices.map((svc, idx) => {
                   const site = locations[svc.buildingId];
                   const inst = institutions[svc.institutionId];
                   return (
-                    <div key={svc.id} className="index-row">
+                    <div key={svc.id} className="index-row" data-animate="row" data-delay={String(idx * 65)}>
                       <span className="index-num" style={{ backgroundColor: site.ink }}>
                         {site.number}
                       </span>
@@ -321,7 +328,7 @@ export default async function Home({
             </section>
 
             {auth.role === "super_admin" ? (
-              <section className="help-band">
+              <section className="help-band" data-animate="rise">
                 <span className="help-symbol">
                   <ShieldCheck size={24} />
                 </span>
@@ -336,7 +343,7 @@ export default async function Home({
                 <Sprout className="help-plant" size={62} aria-hidden="true" />
               </section>
             ) : (
-              <section className="help-band">
+              <section className="help-band" data-animate="rise">
                 <span className="help-symbol">
                   <HandHelping size={26} />
                 </span>

@@ -58,6 +58,92 @@ body {
   color: var(--ink);
   font: 400 16px/1.5 var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+/* Subtle organic cotton-paper grain overlay — removes flat synthetic sheen */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0.028;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+/* ============================================================================
+ * ARCHITECTURAL SCROLL CHOREOGRAPHY & TACTILE MOTION PRIMITIVES
+ * (100% progressive enhancement: only hides below-fold nodes when JS sets data-motion="ready")
+ * ========================================================================== */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 95;
+  pointer-events: none;
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  background: linear-gradient(90deg, #9d6f45 0%, #5c6f52 55%, #1d2721 100%);
+  transition: opacity 0.25s ease;
+}
+
+html[data-motion="ready"] [data-animate] {
+  transition:
+    opacity 0.78s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+    transform 0.86s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+    filter 0.72s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
+  will-change: transform, opacity;
+}
+html[data-motion="ready"] [data-animate][data-reveal="hidden"],
+html[data-motion="ready"] [data-animate][data-reveal="enter"] {
+  opacity: 0;
+}
+html[data-motion="ready"] [data-animate="rise"][data-reveal="hidden"],
+html[data-motion="ready"] [data-animate="rise"][data-reveal="enter"] {
+  transform: translate3d(0, 26px, 0);
+}
+html[data-motion="ready"] [data-animate="mask"][data-reveal="hidden"],
+html[data-motion="ready"] [data-animate="mask"][data-reveal="enter"] {
+  transform: translate3d(0, 20px, 0);
+  filter: blur(5px);
+}
+html[data-motion="ready"] [data-animate="card"][data-reveal="hidden"],
+html[data-motion="ready"] [data-animate="card"][data-reveal="enter"] {
+  transform: translate3d(0, 30px, 0) scale(0.982);
+}
+html[data-motion="ready"] [data-animate="row"][data-reveal="hidden"],
+html[data-motion="ready"] [data-animate="row"][data-reveal="enter"] {
+  transform: translate3d(-16px, 0, 0);
+}
+html[data-motion="ready"] [data-animate="line"] {
+  transform-origin: left center;
+  transition:
+    transform 0.95s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+    opacity 0.55s ease var(--reveal-delay, 0ms);
+}
+html[data-motion="ready"] [data-animate="line"][data-reveal="hidden"],
+html[data-motion="ready"] [data-animate="line"][data-reveal="enter"] {
+  opacity: 0;
+  transform: scaleX(0);
+}
+html[data-motion="ready"] [data-animate][data-reveal="visible"] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  will-change: auto;
+}
+
+/* Tactile press feedback on interactive controls */
+.header-cta-pill:active,
+.header-logout-btn:active,
+.desktop-nav a:active,
+.rail-item:active {
+  transform: scale(0.97);
 }
 button,
 input,

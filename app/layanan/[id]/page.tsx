@@ -74,7 +74,7 @@ export default async function GuidePage({ params }: Props) {
         <span aria-current="page">{service.title}</span>
       </nav>
 
-      <header className={styles.guideHero}>
+      <header className={styles.guideHero} data-animate="card" data-delay="0">
         <div className={styles.guideHeading}>
           <div className={styles.guideKicker}>
             <Icon size={18} aria-hidden="true" />
@@ -99,6 +99,7 @@ export default async function GuidePage({ params }: Props) {
             alt={`Miniatur ${service.buildingName}`}
             width={420}
             height={300}
+            data-parallax="12"
             sizes="(min-width: 740px) 320px, 160px"
           />
         </div>
@@ -106,7 +107,7 @@ export default async function GuidePage({ params }: Props) {
 
       <div className={styles.guideLayout}>
         <article className={styles.guideContent}>
-          <section>
+          <section data-animate="rise">
             <div className={styles.sectionTitle}>
               <Info size={21} aria-hidden="true" />
               <h2>Untuk siapa & ruang lingkup</h2>
@@ -114,7 +115,7 @@ export default async function GuidePage({ params }: Props) {
             <p>{service.eligibility}</p>
           </section>
 
-          <section>
+          <section data-animate="rise">
             <div className={styles.sectionTitle}>
               <ClipboardList size={21} aria-hidden="true" />
               <h2>{service.preparationTitle}</h2>
@@ -129,7 +130,7 @@ export default async function GuidePage({ params }: Props) {
             </ul>
           </section>
 
-          <section>
+          <section data-animate="rise">
             <div className={styles.sectionTitle}>
               <FileCheck2 size={21} aria-hidden="true" />
               <h2>Dokumen persyaratan</h2>
@@ -140,14 +141,14 @@ export default async function GuidePage({ params }: Props) {
                   <Check size={16} strokeWidth={2} aria-hidden="true" />
                   <span>
                     <strong>{doc.label}</strong> ({doc.required ? "Wajib" : "Opsional"}) — {doc.description}{" "}
-                    <em style={{ color: "#5b6d62", fontSize: 13 }}>[{doc.acceptedFormats}]</em>
+                    <em style={{ color: "#6b655a", fontSize: 13 }}>[{doc.acceptedFormats}]</em>
                   </span>
                 </li>
               ))}
             </ul>
           </section>
 
-          <section>
+          <section data-animate="rise">
             <div className={styles.sectionTitle}>
               <BookOpenCheck size={21} aria-hidden="true" />
               <h2>Tahapan pemrosesan</h2>
@@ -157,7 +158,7 @@ export default async function GuidePage({ params }: Props) {
             </div>
           </section>
 
-          <section id="ajukan" style={{ scrollMarginTop: 96 }}>
+          <section id="ajukan" style={{ scrollMarginTop: 96 }} data-animate="rise">
             <div className={styles.sectionTitle}>
               <FilePlus2 size={21} aria-hidden="true" />
               <h2>Formulir pengajuan layanan</h2>
@@ -298,7 +299,7 @@ export default async function GuidePage({ params }: Props) {
         </article>
 
         <aside className={styles.aside}>
-          <section className={styles.facts}>
+          <section className={styles.facts} data-animate="card" data-delay="60">
             <div className={styles.asideTitle}>
               <Landmark size={20} aria-hidden="true" />
               <h2>Instansi penanggung jawab</h2>
@@ -335,12 +336,12 @@ export default async function GuidePage({ params }: Props) {
             ) : null}
           </section>
 
-          <section className={styles.facts}>
+          <section className={styles.facts} data-animate="card" data-delay="120">
             <div className={styles.asideTitle}>
               <ExternalLink size={18} aria-hidden="true" />
               <h2>Rujukan portal nasional</h2>
             </div>
-            <p style={{ fontSize: 13.5, lineHeight: 1.55, color: "#46574e", margin: "10px 0 12px" }}>
+            <p style={{ fontSize: 13.5, lineHeight: 1.55, color: "#5b574e", margin: "10px 0 12px" }}>
               {service.legalReferralNote}
             </p>
             <a
@@ -354,7 +355,7 @@ export default async function GuidePage({ params }: Props) {
             </a>
           </section>
 
-          <section className={styles.assist}>
+          <section className={styles.assist} data-animate="card" data-delay="180">
             <LifeBuoy size={24} strokeWidth={1.6} aria-hidden="true" />
             <h2>Butuh pendampingan?</h2>
             <p>Sampaikan pertanyaan kepada tim CIVITOWN dan pantau jawabannya di akun Anda.</p>

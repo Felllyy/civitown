@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Header from "@/components/navigation/Header";
 import SidebarRail from "@/components/navigation/SidebarRail";
 import Brand from "@/components/navigation/Brand";
+import ScrollChoreography from "@/components/motion/ScrollChoreography";
 import { AuthProvider } from "@/lib/auth/context";
 import { getCurrentAuth } from "@/lib/auth/session";
 import { ensureLocalPlatformSeed } from "@/lib/platform/store";
@@ -28,6 +29,7 @@ export default async function RootLayout({
           <a className="skip-link" href="#konten">
             Langsung ke konten
           </a>
+          <ScrollChoreography />
           <Header auth={auth} />
           <SidebarRail auth={auth} />
           <div className="app-workspace">

@@ -111,7 +111,7 @@ export default async function CitizenDashboardPage({
         <span aria-current="page">Dasbor UMKM</span>
       </nav>
 
-      <header className={styles.hero}>
+      <header className={styles.hero} data-animate="mask" data-delay="0">
         <div>
           <span className={styles.eyebrow}>
             <LayoutDashboard size={14} /> Dasbor Pelaku UMKM · @{account.username}
@@ -133,23 +133,23 @@ export default async function CitizenDashboardPage({
 
       {/* Section A: Overview Metrics */}
       <section className={styles.statsGrid} aria-label="Ringkasan status permohonan">
-        <div className={styles.statCard}>
+        <div className={styles.statCard} data-animate="card" data-delay="0">
           <small>Total Permohonan</small>
           <strong>{data.counts.total}</strong>
         </div>
-        <div className={styles.statCard}>
+        <div className={styles.statCard} data-animate="card" data-delay="45">
           <small>Menunggu Verifikasi</small>
           <strong>{data.counts.pending}</strong>
         </div>
-        <div className={styles.statCard}>
+        <div className={styles.statCard} data-animate="card" data-delay="90">
           <small>Dalam Proses</small>
           <strong>{data.counts.inProgress}</strong>
         </div>
-        <div className={styles.statCard} data-tone="ok">
+        <div className={styles.statCard} data-tone="ok" data-animate="card" data-delay="135">
           <small>Disetujui / Terbit</small>
           <strong>{data.counts.approved}</strong>
         </div>
-        <div className={styles.statCard} data-tone={data.counts.revision > 0 ? "warn" : undefined}>
+        <div className={styles.statCard} data-tone={data.counts.revision > 0 ? "warn" : undefined} data-animate="card" data-delay="180">
           <small>Perlu Revisi</small>
           <strong>{data.counts.revision}</strong>
         </div>
@@ -189,7 +189,7 @@ export default async function CitizenDashboardPage({
       {activeTab === "ringkasan" && (
         <div className={styles.grid2}>
           <div>
-            <section className={styles.card}>
+            <section className={styles.card} data-animate="rise">
               <div className={styles.cardHeader}>
                 <h2><Radar size={19} /> Permohonan Terbaru</h2>
                 <Link href="/dasbor?tab=pelacakan" className={styles.secondary} style={{ minHeight: 34, fontSize: 12 }}>
@@ -238,7 +238,7 @@ export default async function CitizenDashboardPage({
               )}
             </section>
 
-            <section className={styles.card}>
+            <section className={styles.card} data-animate="rise" data-delay="70">
               <div className={styles.cardHeader}>
                 <h2><FileBadge2 size={19} /> Dokumen Resmi Terbit ({data.issuedDocuments.length})</h2>
                 <Link href="/dasbor?tab=dokumen" className={styles.secondary} style={{ minHeight: 34, fontSize: 12 }}>
@@ -271,29 +271,29 @@ export default async function CitizenDashboardPage({
           </div>
 
           <aside>
-            <section className={styles.cardMuted}>
+            <section className={styles.cardMuted} data-animate="card" data-delay="50">
               <div className={styles.cardHeader}>
                 <h2><BriefcaseBusiness size={18} /> Usaha Terdaftar ({data.businesses.length})</h2>
-                <Link href="/dasbor?tab=usaha" style={{ fontSize: 12.5, fontWeight: 650, color: "#214f3e" }}>
+                <Link href="/dasbor?tab=usaha" style={{ fontSize: 12.5, fontWeight: 650, color: "#825b39" }}>
                   Kelola
                 </Link>
               </div>
               {data.businesses.length ? (
                 <div style={{ display: "grid", gap: 10 }}>
                   {data.businesses.map((biz) => (
-                    <div key={biz.id} style={{ background: "#fffef9", border: "1px solid #d5dfd0", borderRadius: 12, padding: 14 }}>
-                      <strong style={{ fontSize: 14.5, color: "#183e31" }}>{biz.name}</strong>
-                      <div style={{ fontSize: 12, color: "#52645a", marginTop: 3 }}>
+                    <div key={biz.id} style={{ background: "#fcfaf4", border: "1px solid rgba(128, 118, 100, 0.22)", borderRadius: 14, padding: 14 }}>
+                      <strong style={{ fontSize: 14.5, color: "#1c241f" }}>{biz.name}</strong>
+                      <div style={{ fontSize: 12, color: "#5b574e", marginTop: 3 }}>
                         {biz.category} · KBLI {biz.kbliCode} ({riskLevelLabels[biz.riskLevel]})
                       </div>
-                      <div style={{ fontSize: 12, color: "#52645a", marginTop: 4, display: "flex", alignItems: "center", gap: 5 }}>
+                      <div style={{ fontSize: 12, color: "#5b574e", marginTop: 4, display: "flex", alignItems: "center", gap: 5 }}>
                         <MapPin size={12} /> {biz.address}
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div style={{ fontSize: 13.5, color: "#4e6257" }}>
+                <div style={{ fontSize: 13.5, color: "#5b574e" }}>
                   <p style={{ marginBottom: 12 }}>Belum ada usaha terdaftar. Daftarkan usaha Anda untuk mempercepat pengajuan izin.</p>
                   <Link href="/dasbor?tab=usaha" className={styles.primary} style={{ minHeight: 36, fontSize: 12.5 }}>
                     Daftarkan Usaha UMKM
@@ -302,10 +302,10 @@ export default async function CitizenDashboardPage({
               )}
             </section>
 
-            <section className={styles.card}>
+            <section className={styles.card} data-animate="card" data-delay="110">
               <div className={styles.cardHeader}>
                 <h2><Bell size={18} /> Notifikasi Terbaru</h2>
-                <Link href="/dasbor?tab=notifikasi" style={{ fontSize: 12.5, fontWeight: 650, color: "#214f3e" }}>
+                <Link href="/dasbor?tab=notifikasi" style={{ fontSize: 12.5, fontWeight: 650, color: "#825b39" }}>
                   Semua
                 </Link>
               </div>
@@ -313,12 +313,12 @@ export default async function CitizenDashboardPage({
                 <div className={styles.notifList}>
                   {data.notifications.slice(0, 4).map((n) => (
                     <div key={n.id} className={styles.notifItem} data-unread={n.isRead === 0}>
-                      <strong style={{ fontSize: 13, color: "#183e31" }}>{n.title}</strong>
-                      <p style={{ fontSize: 12.5, color: "#4e6257", marginTop: 3 }}>{n.message}</p>
-                      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, fontSize: 11, color: "#677a6e" }}>
+                      <strong style={{ fontSize: 13, color: "#1c241f" }}>{n.title}</strong>
+                      <p style={{ fontSize: 12.5, color: "#5b574e", marginTop: 3 }}>{n.message}</p>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6, fontSize: 11, color: "#6d685e" }}>
                         <span>{formatDateTime(n.createdAt)}</span>
                         {n.applicationId && (
-                          <Link href={`/dasbor/permohonan/${n.applicationId}`} style={{ fontWeight: 650, color: "#214f3e" }}>
+                          <Link href={`/dasbor/permohonan/${n.applicationId}`} style={{ fontWeight: 650, color: "#825b39" }}>
                             Buka detail →
                           </Link>
                         )}
