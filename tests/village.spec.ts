@@ -99,8 +99,11 @@ test("illustrated map, deep links, zoom-free navigation and search", async ({ pa
   await blockGraphics(page);
   await signInCitizen(page);
   await expect(page.locator("[data-scene-state]")).toHaveAttribute("data-scene-state", "2d");
-  await page.getByRole("button", { name: "Mulai jelajah" }).click();
+  await expect(page.locator("#desa")).toHaveAttribute("data-state", "showcase");
+  await page.getByRole("button", { name: "Jelajahi Desa" }).click();
+  await expect(page.locator("#desa")).toHaveAttribute("data-state", "explore");
   await page.locator(".location-choice").filter({ hasText: "Paviliun Halal" }).click();
+  await expect(page.locator("#desa")).toHaveAttribute("data-state", "focus");
   await page.getByRole("link", { name: "Buka panduan", exact: true }).click();
   await expect(page).toHaveURL(/\/layanan\/halal$/);
   await page.getByRole("button", { name: "Cari layanan", exact: true }).click();
@@ -109,9 +112,13 @@ test("illustrated map, deep links, zoom-free navigation and search", async ({ pa
   await search.getByRole("link").first().click();
   await expect(page).toHaveURL(/\/layanan\/perizinan$/);
   await page.goto("/?lokasi=pangan");
+  await expect(page.locator("#desa")).toHaveAttribute("data-state", "focus");
   await expect(page.getByRole("heading", { name: "Layanan Pangan", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Tutup informasi bangunan" }).click();
   await expect(page).not.toHaveURL(/lokasi=/);
+  await expect(page.locator("#desa")).toHaveAttribute("data-state", "explore");
+  await page.getByRole("button", { name: "Ringkasan Beranda" }).click();
+  await expect(page.locator("#desa")).toHaveAttribute("data-state", "showcase");
 });
 
 test("each directory card has its own building artwork and map destination", async ({ page }) => {

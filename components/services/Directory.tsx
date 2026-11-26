@@ -76,7 +76,17 @@ export default function Directory({ initialSearch }: { initialSearch: string }) 
           </label>
           <label className={styles.selectBox}>
             <SlidersHorizontal size={16} aria-hidden="true" />
-            <select name="instansi" aria-label="Filter instansi" value={filters.instansi} onChange={(event) => update({ ...filters, instansi: event.target.value })}>
+            <span className={styles.selectValue} aria-hidden="true">
+              {filters.instansi
+                ? agencies[filters.instansi as keyof typeof agencies]
+                : "Semua instansi"}
+            </span>
+            <select
+              name="instansi"
+              aria-label="Filter instansi"
+              value={filters.instansi}
+              onChange={(event) => update({ ...filters, instansi: event.target.value })}
+            >
               <option value="">Semua instansi</option>
               {Object.entries(agencies).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select>

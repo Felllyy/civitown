@@ -3,13 +3,16 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   BookOpen,
   Building2,
+  ClipboardList,
   Compass,
   Headset,
+  Home,
   Landmark,
-  LayoutDashboard,
+  LayoutGrid,
   LogIn,
   MapPin,
   Search,
@@ -20,62 +23,231 @@ import { useAuth } from "@/lib/auth/context";
 import type { AuthIdentity } from "@/lib/auth/types";
 
 interface RailItem {
+  id: string;
   href: string;
   label: string;
+  ariaLabel: string;
   icon: typeof Compass;
   exact?: boolean;
+  matchPrefix?: string;
+  villageMode?: "showcase" | "explore";
 }
 
 function getRailItems(auth: AuthIdentity | null): RailItem[] {
   if (!auth) {
     return [
-      { href: "/masuk", label: "Portal Masuk", icon: LogIn },
-      { href: "/layanan", label: "Direktori Layanan", icon: BookOpen },
-      { href: "/pendampingan", label: "Pendampingan", icon: Headset },
-      { href: "/akun", label: "Akun Warga", icon: UserRound },
+      {
+        id: "masuk",
+        href: "/masuk",
+        label: "Portal Masuk",
+        ariaLabel: "Pintasan Portal Masuk",
+        icon: LogIn,
+      },
+      {
+        id: "layanan",
+        href: "/layanan",
+        label: "Direktori Layanan",
+        ariaLabel: "Pintasan Katalog Layanan",
+        icon: LayoutGrid,
+      },
+      {
+        id: "pendampingan",
+        href: "/pendampingan",
+        label: "Pendampingan",
+        ariaLabel: "Pintasan Konsultasi",
+        icon: Headset,
+      },
+      {
+        id: "akun",
+        href: "/akun",
+        label: "Akun",
+        ariaLabel: "Pintasan Profil",
+        icon: UserRound,
+      },
     ];
   }
   if (auth.role === "super_admin") {
     return [
-      { href: "/", label: "Desa 3D", icon: Compass, exact: true },
-      { href: "/admin/super", label: "Dasbor Super Admin", icon: ShieldCheck, exact: true },
-      { href: "/admin", label: "Portal 5 Instansi", icon: Building2, exact: true },
-      { href: "/layanan", label: "Direktori Layanan", icon: BookOpen },
-      { href: "/akun", label: "Profil Super Admin", icon: UserRound },
+      {
+        id: "beranda",
+        href: "/",
+        label: "Beranda",
+        ariaLabel: "Pintasan Beranda",
+        icon: Home,
+        exact: true,
+        villageMode: "showcase",
+      },
+      {
+        id: "eksplorasi",
+        href: "/?mode=eksplorasi",
+        label: "Jelajahi Desa",
+        ariaLabel: "Pintasan Eksplorasi Desa",
+        icon: Compass,
+        villageMode: "explore",
+      },
+      {
+        id: "super",
+        href: "/admin/super",
+        label: "Kendali Super Admin",
+        ariaLabel: "Pintasan Kendali Super Admin",
+        icon: ShieldCheck,
+        exact: true,
+      },
+      {
+        id: "instansi",
+        href: "/admin",
+        label: "Portal 5 Instansi",
+        ariaLabel: "Pintasan Portal 5 Instansi",
+        icon: Building2,
+        exact: true,
+      },
+      {
+        id: "layanan",
+        href: "/layanan",
+        label: "Direktori Layanan",
+        ariaLabel: "Pintasan Katalog Layanan",
+        icon: BookOpen,
+      },
+      {
+        id: "akun",
+        href: "/akun",
+        label: "Akun",
+        ariaLabel: "Pintasan Profil Super Admin",
+        icon: UserRound,
+      },
     ];
   }
   if (auth.role === "admin_instansi" && auth.institutionId) {
     return [
-      { href: "/", label: "Desa 3D", icon: Compass, exact: true },
       {
+        id: "beranda",
+        href: "/",
+        label: "Desa 3D",
+        ariaLabel: "Pintasan Desa 3D",
+        icon: Compass,
+        exact: true,
+        villageMode: "explore",
+      },
+      {
+        id: "dasbor-instansi",
         href: `/admin/${auth.institutionId}`,
-        label: `Dasbor ${auth.institutionShortName ?? "Instansi"}`,
+        label: `Meja ${auth.institutionShortName ?? "Instansi"}`,
+        ariaLabel: `Pintasan Meja ${auth.institutionShortName ?? "Instansi"}`,
         icon: Landmark,
       },
       {
+        id: "fokus-gedung",
         href: auth.managedBuildingId ? `/?lokasi=${auth.managedBuildingId}` : "/",
         label: "Fokus Gedung Instansi",
+        ariaLabel: "Pintasan Fokus Gedung Instansi",
         icon: MapPin,
         exact: true,
       },
-      { href: "/layanan", label: "Direktori Layanan", icon: BookOpen },
-      { href: "/akun", label: "Profil Admin", icon: UserRound },
+      {
+        id: "layanan",
+        href: "/layanan",
+        label: "Direktori Layanan",
+        ariaLabel: "Pintasan Katalog Layanan",
+        icon: LayoutGrid,
+      },
+      {
+        id: "akun",
+        href: "/akun",
+        label: "Akun",
+        ariaLabel: "Pintasan Profil Admin",
+        icon: UserRound,
+      },
     ];
   }
   if (auth.role === "petugas") {
     return [
-      { href: "/", label: "Desa 3D", icon: Compass, exact: true },
-      { href: "/pendampingan", label: "Meja Petugas", icon: Headset },
-      { href: "/layanan", label: "Direktori Layanan", icon: BookOpen },
-      { href: "/akun", label: "Profil Petugas", icon: UserRound },
+      {
+        id: "beranda",
+        href: "/",
+        label: "Beranda",
+        ariaLabel: "Pintasan Beranda",
+        icon: Home,
+        exact: true,
+        villageMode: "showcase",
+      },
+      {
+        id: "eksplorasi",
+        href: "/?mode=eksplorasi",
+        label: "Jelajahi Desa",
+        ariaLabel: "Pintasan Eksplorasi Desa",
+        icon: Compass,
+        villageMode: "explore",
+      },
+      {
+        id: "meja",
+        href: "/pendampingan",
+        label: "Meja Petugas",
+        ariaLabel: "Pintasan Meja Petugas",
+        icon: Headset,
+      },
+      {
+        id: "layanan",
+        href: "/layanan",
+        label: "Direktori Layanan",
+        ariaLabel: "Pintasan Katalog Layanan",
+        icon: LayoutGrid,
+      },
+      {
+        id: "akun",
+        href: "/akun",
+        label: "Akun",
+        ariaLabel: "Pintasan Profil Petugas",
+        icon: UserRound,
+      },
     ];
   }
   return [
-    { href: "/", label: "Peta Desa 3D", icon: Compass, exact: true },
-    { href: "/layanan", label: "Katalog Layanan", icon: BookOpen },
-    { href: "/dasbor", label: "Workspace UMKM", icon: LayoutDashboard },
-    { href: "/pendampingan", label: "Konsultasi Usaha", icon: Headset },
-    { href: "/akun", label: "Profil Pengguna", icon: UserRound },
+    {
+      id: "beranda",
+      href: "/",
+      label: "Beranda",
+      ariaLabel: "Pintasan Beranda",
+      icon: Home,
+      exact: true,
+      villageMode: "showcase",
+    },
+    {
+      id: "eksplorasi",
+      href: "/?mode=eksplorasi",
+      label: "Jelajahi Desa",
+      ariaLabel: "Pintasan Eksplorasi Desa",
+      icon: Compass,
+      villageMode: "explore",
+    },
+    {
+      id: "layanan",
+      href: "/layanan",
+      label: "Direktori Layanan",
+      ariaLabel: "Pintasan Katalog Layanan",
+      icon: LayoutGrid,
+    },
+    {
+      id: "pendampingan",
+      href: "/pendampingan",
+      label: "Pendampingan",
+      ariaLabel: "Pintasan Konsultasi",
+      icon: Headset,
+    },
+    {
+      id: "riwayat",
+      href: "/dasbor?tab=pelacakan",
+      label: "Riwayat Pengajuan",
+      ariaLabel: "Pintasan Riwayat Pengajuan",
+      icon: ClipboardList,
+      matchPrefix: "/dasbor",
+    },
+    {
+      id: "akun",
+      href: "/akun",
+      label: "Akun",
+      ariaLabel: "Pintasan Profil",
+      icon: UserRound,
+    },
   ];
 }
 
@@ -83,7 +255,20 @@ export default function SidebarRail({ auth: serverAuth }: { auth?: AuthIdentity 
   const ctxAuth = useAuth();
   const auth = serverAuth !== undefined ? serverAuth : ctxAuth;
   const pathname = usePathname();
+  const isHome = pathname === "/";
+  const [homeState, setHomeState] = useState<"showcase" | "explore" | "focus">("showcase");
   const items = getRailItems(auth);
+
+  useEffect(() => {
+    function onVillageState(event: Event) {
+      const detail = (event as CustomEvent<"showcase" | "explore" | "focus">).detail;
+      if (detail === "showcase" || detail === "explore" || detail === "focus") {
+        setHomeState(detail);
+      }
+    }
+    window.addEventListener("civitown:village-state", onVillageState);
+    return () => window.removeEventListener("civitown:village-state", onVillageState);
+  }, []);
 
   const previewImage =
     auth?.role === "admin_instansi" && auth.managedBuildingId
@@ -93,36 +278,70 @@ export default function SidebarRail({ auth: serverAuth }: { auth?: AuthIdentity 
     auth?.role === "admin_instansi" && auth.managedBuildingId
       ? `/?lokasi=${auth.managedBuildingId}`
       : auth
-        ? "/"
+        ? "/?mode=eksplorasi"
         : "/masuk";
   const previewTitle =
     auth?.role === "admin_instansi"
       ? `Fokus gedung ${auth.institutionShortName}`
-      : "Kembali ke Desa 3D CIVITOWN";
+      : "Jelajahi Desa 3D CIVITOWN";
 
   function isActive(item: RailItem) {
+    if (item.villageMode && isHome) {
+      if (item.villageMode === "showcase") return homeState === "showcase";
+      return homeState === "explore" || homeState === "focus";
+    }
+    if (item.matchPrefix) return pathname.startsWith(item.matchPrefix);
     if (item.href.includes("?")) return false;
     if (item.exact || item.href === "/") return pathname === item.href;
     return pathname.startsWith(item.href);
   }
 
   return (
-    <aside className="sidebar-rail" aria-label="Pintasan cepat CIVITOWN">
+    <aside
+      className="sidebar-rail"
+      data-home-canvas={isHome ? "true" : "false"}
+      aria-label="Pintasan cepat CIVITOWN"
+    >
       <div className="rail-group">
         {items.map((item) => {
           const Icon = item.icon;
           const active = isActive(item);
+          if (item.villageMode && isHome) {
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className="rail-item"
+                data-active={active ? "true" : "false"}
+                aria-pressed={active}
+                aria-label={item.ariaLabel}
+                onClick={() => {
+                  window.dispatchEvent(
+                    new CustomEvent("civitown:village-mode", { detail: item.villageMode }),
+                  );
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
+                <span className="rail-tooltip" aria-hidden="true">
+                  {item.label}
+                </span>
+              </button>
+            );
+          }
           return (
             <Link
-              key={item.href + item.label}
+              key={item.id}
               href={item.href}
               className="rail-item"
               data-active={active ? "true" : "false"}
               aria-current={active ? "page" : undefined}
-              aria-label={`Pintasan ${item.label}`}
-              title={item.label}
+              aria-label={item.ariaLabel}
             >
-              <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+              <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
+              <span className="rail-tooltip" aria-hidden="true">
+                {item.label}
+              </span>
             </Link>
           );
         })}
@@ -130,14 +349,32 @@ export default function SidebarRail({ auth: serverAuth }: { auth?: AuthIdentity 
 
       <span className="rail-divider" aria-hidden="true" />
 
-      <Link href={previewHref} className="rail-orb" title={previewTitle} aria-label={previewTitle}>
+      <Link
+        href={previewHref}
+        className="rail-orb"
+        aria-label={previewTitle}
+        onClick={
+          isHome && auth?.role !== "admin_instansi"
+            ? (event) => {
+                event.preventDefault();
+                window.dispatchEvent(
+                  new CustomEvent("civitown:village-mode", { detail: "explore" }),
+                );
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            : undefined
+        }
+      >
         <Image
           src={previewImage}
           alt=""
-          width={38}
-          height={38}
+          width={36}
+          height={36}
           className="rail-orb-img"
         />
+        <span className="rail-tooltip" aria-hidden="true">
+          {previewTitle}
+        </span>
       </Link>
 
       <button
@@ -145,12 +382,14 @@ export default function SidebarRail({ auth: serverAuth }: { auth?: AuthIdentity 
         className="rail-action"
         onClick={() => window.dispatchEvent(new CustomEvent("civitown:open-search"))}
         aria-label="Cari layanan cepat"
-        title="Cari layanan (⌘K)"
       >
         <span className="rail-action-circle">
-          <Search size={15} strokeWidth={1.9} aria-hidden="true" />
+          <Search size={14} strokeWidth={1.9} aria-hidden="true" />
         </span>
         <span className="rail-action-label">Cari</span>
+        <span className="rail-tooltip" aria-hidden="true">
+          Cari Layanan (⌘K)
+        </span>
       </button>
     </aside>
   );

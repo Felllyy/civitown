@@ -40,10 +40,11 @@
 .searchRow { display: grid; grid-template-columns: minmax(0,1fr) minmax(190px, 245px); gap: 12px; }
 .searchBox,.selectBox { position: relative; display: flex; align-items: center; gap: 10px; border: 1px solid rgba(128, 118, 100, 0.26); background: #ffffff; border-radius: 999px; height: 46px; padding: 0 16px; color: var(--body); }
 .searchBox:focus-within,.selectBox:focus-within { outline: 3px solid rgba(130, 91, 57, 0.28); outline-offset: 1px; }
-.searchBox svg,.selectBox svg { flex: none; }
-.searchBox input,.selectBox select { border: 0; outline: 0!important; -webkit-appearance: none; -moz-appearance: none; appearance: none; background: transparent; color: var(--ink); min-width: 0; width: 100%; height: 100%; font-size: 14px; }
+.searchBox svg,.selectBox svg { flex: none; pointer-events: none; }
+.searchBox input { border: 0; outline: 0!important; -webkit-appearance: none; appearance: none; background: transparent; color: var(--ink); min-width: 0; width: 100%; height: 100%; font-size: 14px; }
 .searchBox input::placeholder { color: #757066; }
-.selectBox select { position: absolute; inset: 0; padding: 0 38px 0 40px; line-height: 44px; text-overflow: ellipsis; }
+.selectValue { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--ink); pointer-events: none; }
+.selectBox select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; outline: 0!important; cursor: pointer; font-size: 16px; }
 .selectBox svg:last-child { margin-left: auto; }
 .filters { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 14px 0 0; border: 0; }
 .filterLabel { position: relative; cursor: pointer; }

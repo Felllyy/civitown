@@ -1,7 +1,7 @@
 .portalPage {
   width: min(94%, 1260px);
   margin: 0 auto;
-  padding: clamp(14px, 2.4vw, 28px) 0 56px;
+  padding: clamp(8px, 1.4vw, 18px) 0 36px;
 }
 
 .stage {
@@ -27,11 +27,11 @@
     radial-gradient(ellipse at 18% 86%, rgba(140, 178, 146, 0.18), transparent 50%),
     linear-gradient(155deg, #1d2822 0%, #23332a 52%, #151d19 100%);
   color: #f9f6ee;
-  padding: clamp(26px, 3vw, 38px);
+  padding: clamp(22px, 2.4vw, 32px);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 22px;
+  gap: 16px;
   isolation: isolate;
 }
 
@@ -98,7 +98,7 @@
 .dioramaImageWrap {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9.2;
+  aspect-ratio: 16 / 8.0;
   border-radius: 14px;
   overflow: hidden;
   background: #e9e4d7;

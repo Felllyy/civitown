@@ -5,16 +5,19 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
+  Check,
   ChevronRight,
   FileBadge,
   HandHelping,
   Landmark,
+  MapPin,
   ShieldCheck,
   Sprout,
   Store,
   Wheat,
 } from "lucide-react";
-import { buildings, findService, services } from "@/data/catalog";
+import { buildings, findService } from "@/data/catalog";
+import { locations } from "@/components/world/locations";
 import { getCurrentAuth } from "@/lib/auth/session";
 import { institutions } from "@/lib/platform/institutions";
 import { ensureLocalPlatformSeed, getScopedBuildingMapStats } from "@/lib/platform/store";
@@ -24,36 +27,16 @@ import "./home.css";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const featured = [
-  {
-    id: "perizinan",
-    label: "Perizinan",
-    title: "Pendaftaran NIB",
-    icon: FileBadge,
-  },
-  {
-    id: "umkm",
-    label: "Pengembangan usaha",
-    title: "Pendampingan UMKM",
-    icon: Store,
-  },
-  {
-    id: "pangan",
-    label: "Keamanan pangan",
-    title: "Panduan SPP-IRT",
-    icon: Wheat,
-  },
-];
-
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ lokasi?: string | string[] }>;
+  searchParams: Promise<{ lokasi?: string | string[]; mode?: string | string[] }>;
 }) {
   await ensureLocalPlatformSeed();
   const [query, auth] = await Promise.all([searchParams, getCurrentAuth()]);
   const rawLocation = typeof query.lokasi === "string" ? query.lokasi : null;
   const initialLocation = rawLocation && Object.hasOwn(buildings, rawLocation) ? rawLocation : null;
+  const initialMode = query.mode === "eksplorasi" ? "explore" : "showcase";
 
   // Central Authentication Portal is the mandatory entry point before entering the 3D village
   if (!auth) {
@@ -80,185 +63,297 @@ export default async function Home({
         .filter((svc): svc is NonNullable<typeof svc> => Boolean(svc))
     : [];
 
+  const nibService = findService("perizinan")!;
+  const umkmService = findService("umkm")!;
+  const panganService = findService("pangan")!;
+  const directoryIndexServices = (["halal", "informasi", "bangunan", "lingkungan"] as const)
+    .map((id) => findService(id)!)
+    .filter(Boolean);
+
   return (
-    <main className="home-shell shell">
-      <Explorer
-        key={`${auth.role}-${auth.institutionId ?? "all"}-${initialLocation ?? "default"}`}
-        auth={auth}
-        initialLocation={initialLocation}
-        initialStats={initialStats}
-      />
+    <main className="home-canvas-root">
+      {/* FULL-VIEWPORT ARCHITECTURAL 3D CANVAS */}
+      <div className="home-hero-frame">
+        <Explorer
+          key={`${auth.role}-${auth.institutionId ?? "all"}-${initialLocation ?? "default"}-${initialMode}`}
+          auth={auth}
+          initialLocation={initialLocation}
+          initialMode={initialMode}
+          initialStats={initialStats}
+        />
+      </div>
 
-      {adminInst ? (
-        <>
-          <section className="featured-section" aria-labelledby="featured-title">
-            <div className="section-intro">
-              <div>
-                <div className="section-tag">
-                  <Landmark size={13} />
-                  KEWENANGAN INSTANSI · {adminInst.code}
+      {/* ASYMMETRICAL EDITORIAL CONTENT BELOW THE FOLD */}
+      <div className="home-below shell">
+        {adminInst ? (
+          <>
+            <section className="featured-section" aria-labelledby="featured-title">
+              <div className="section-intro">
+                <div>
+                  <div className="section-tag">
+                    <Landmark size={13} />
+                    KEWENANGAN INSTANSI · {adminInst.code}
+                  </div>
+                  <h2 id="featured-title">
+                    Layanan {adminInst.shortName}
+                    <span>.</span>
+                  </h2>
                 </div>
-                <h2 id="featured-title">
-                  Layanan {adminInst.shortName}
-                  <span>.</span>
-                </h2>
+                <Link href={`/admin/${adminInst.id}`} className="all-services">
+                  Buka dasbor antrean
+                  <ArrowRight size={16} />
+                </Link>
               </div>
-              <Link href={`/admin/${adminInst.id}`} className="all-services">
-                Buka dasbor antrean
-                <ArrowRight size={16} />
-              </Link>
-            </div>
-            <div className="feature-grid">
-              {adminServices.map((service) => {
-                const hasIllustration =
-                  service.buildingId === "perizinan" ||
-                  service.buildingId === "umkm" ||
-                  service.buildingId === "pangan";
-                const cardImage = hasIllustration
-                  ? `/illustrations/${service.buildingId}.webp`
-                  : `/world/${service.buildingId}.webp`;
-                return (
-                  <Link
-                    className={"feature-card feature-" + service.buildingId}
-                    href={service.actions.guide}
-                    key={service.id}
-                  >
-                    <div className="card-art">
-                      <div className="atlas-grid" />
-                      <Image
-                        alt=""
-                        src={cardImage}
-                        width={580}
-                        height={580}
-                        sizes="(max-width: 560px) 85vw, 27vw"
-                      />
-                      <span className="art-label">
-                        <Landmark size={13} />
-                        {adminInst.shortName}
-                      </span>
-                    </div>
-                    <div className="card-body">
-                      <div>
-                        <span className="card-locale">{service.buildingName}</span>
-                        <h3>{service.title}</h3>
+              <div className="admin-service-grid">
+                {adminServices.map((service) => {
+                  const hasIllustration =
+                    service.buildingId === "perizinan" ||
+                    service.buildingId === "umkm" ||
+                    service.buildingId === "pangan";
+                  const cardImage = hasIllustration
+                    ? `/illustrations/${service.buildingId}.webp`
+                    : `/world/${service.buildingId}.webp`;
+                  return (
+                    <Link
+                      className={"feature-card feature-" + service.buildingId}
+                      href={service.actions.guide}
+                      key={service.id}
+                    >
+                      <div className="card-art">
+                        <div className="atlas-grid" />
+                        <Image
+                          alt=""
+                          src={cardImage}
+                          width={580}
+                          height={580}
+                          sizes="(max-width: 560px) 85vw, 42vw"
+                        />
+                        <span className="art-label">
+                          <Landmark size={13} />
+                          {adminInst.shortName}
+                        </span>
                       </div>
-                      <span className="card-arrow">
-                        <ArrowUpRight size={19} />
-                      </span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="help-band">
-            <span className="help-symbol">
-              <ShieldCheck size={24} />
-            </span>
-            <div>
-              <h2>Kembali ke antrean verifikasi {adminInst.shortName}</h2>
-              <p>
-                Masuk sebagai {auth.name} ({auth.title}). Proses berkas masuk, kirim catatan revisi, atau
-                terbitkan rekomendasi resmi.
-              </p>
-            </div>
-            <Link href={`/admin/${adminInst.id}`}>
-              Buka Dasbor {adminInst.shortName}
-              <ChevronRight size={16} />
-            </Link>
-            <Sprout className="help-plant" size={62} aria-hidden="true" />
-          </section>
-        </>
-      ) : (
-        <>
-          <section className="featured-section" aria-labelledby="featured-title">
-            <div className="section-intro">
-              <div>
-                <div className="section-tag">
-                  <BookOpen size={13} />
-                  DIREKTORI DESA
-                </div>
-                <h2 id="featured-title">
-                  Layanan pilihan<span>.</span>
-                </h2>
+                      <div className="card-body">
+                        <div>
+                          <span className="card-locale">{service.buildingName}</span>
+                          <h3>{service.title}</h3>
+                          <p className="card-summary">{service.summary}</p>
+                        </div>
+                        <span className="card-arrow">
+                          <ArrowUpRight size={19} />
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
-              <Link href="/layanan" className="all-services">
-                Semua layanan
-                <ArrowRight size={16} />
-              </Link>
-            </div>
-            <div className="feature-grid">
-              {featured.map(({ id, label, title, icon: Icon }) => {
-                const service = services.find((s) => s.id === id)!;
-                return (
-                  <Link
-                    className={"feature-card feature-" + id}
-                    href={service.actions.guide}
-                    key={id}
-                  >
-                    <div className="card-art">
-                      <div className="atlas-grid" />
-                      <Image
-                        alt=""
-                        src={"/illustrations/" + id + ".webp"}
-                        width={580}
-                        height={580}
-                        sizes="(max-width: 560px) 85vw, 27vw"
-                      />
-                      <span className="art-label">
-                        <Icon size={13} />
-                        {label}
-                      </span>
-                    </div>
-                    <div className="card-body">
-                      <div>
-                        <span className="card-locale">{service.buildingName}</span>
-                        <h3>{title}</h3>
-                      </div>
-                      <span className="card-arrow">
-                        <ArrowUpRight size={19} />
-                      </span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
+            </section>
 
-          {auth.role === "super_admin" ? (
             <section className="help-band">
               <span className="help-symbol">
                 <ShieldCheck size={24} />
               </span>
               <div>
-                <h2>Pusat kendali Super Admin lintas 5 instansi</h2>
-                <p>Pantau seluruh antrean permohonan, kinerja instansi, dan jejak audit sistem CIVITOWN.</p>
+                <h2>Kembali ke antrean verifikasi {adminInst.shortName}</h2>
+                <p>
+                  Masuk sebagai {auth.name} ({auth.title}). Proses berkas masuk, kirim catatan revisi, atau
+                  terbitkan rekomendasi resmi.
+                </p>
               </div>
-              <Link href="/admin/super">
-                Buka Dasbor Super Admin
+              <Link href={`/admin/${adminInst.id}`}>
+                Buka Dasbor {adminInst.shortName}
                 <ChevronRight size={16} />
               </Link>
               <Sprout className="help-plant" size={62} aria-hidden="true" />
             </section>
-          ) : (
-            <section className="help-band">
-              <span className="help-symbol">
-                <HandHelping size={26} />
-              </span>
-              <div>
-                <h2>Perlu bantuan untuk usaha Anda?</h2>
-                <p>Ajukan pertanyaan dan ikuti tanggapan petugas CIVITOWN.</p>
+          </>
+        ) : (
+          <>
+            {/* ASYMMETRICAL EDITORIAL SHOWCASE: 1 Featured Lead + 2 Stacked Duo */}
+            <section className="featured-section" aria-labelledby="featured-title">
+              <div className="section-intro">
+                <div>
+                  <div className="section-tag">
+                    <BookOpen size={13} />
+                    KURASI LAYANAN UMKM
+                  </div>
+                  <h2 id="featured-title">
+                    Mulai dari fondasi usaha<span>.</span>
+                  </h2>
+                </div>
+                <Link href="/layanan" className="all-services">
+                  Semua 7 layanan
+                  <ArrowRight size={16} />
+                </Link>
               </div>
-              <Link href="/pendampingan">
-                Ajukan pendampingan
-                <ChevronRight size={16} />
-              </Link>
-              <Sprout className="help-plant" size={62} aria-hidden="true" />
+
+              <div className="editorial-bento">
+                {/* Large Lead Editorial Card */}
+                <article className="editorial-lead feature-perizinan">
+                  <div className="lead-art">
+                    <div className="atlas-grid" />
+                    <Image
+                      alt=""
+                      src="/illustrations/perizinan.webp"
+                      width={620}
+                      height={460}
+                      sizes="(max-width: 900px) 92vw, 48vw"
+                    />
+                    <span className="art-label">
+                      <FileBadge size={13} />
+                      01 · Perizinan Berusaha
+                    </span>
+                  </div>
+                  <div className="lead-body">
+                    <span className="card-locale">
+                      {nibService.buildingName} · DPMPTSP
+                    </span>
+                    <h3>Pendaftaran NIB & Pemetaan Risiko OSS</h3>
+                    <p>{nibService.summary}</p>
+                    <ul className="lead-checklist">
+                      {nibService.requirements.slice(0, 2).map((req) => (
+                        <li key={req}>
+                          <Check size={14} aria-hidden="true" />
+                          <span>{req}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="lead-actions">
+                      <Link href={nibService.actions.guide} className="lead-primary">
+                        Buka panduan NIB
+                        <ArrowRight size={15} />
+                      </Link>
+                      <Link href={nibService.actions.village} className="lead-ghost">
+                        <MapPin size={14} />
+                        Lihat di peta 3D
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+
+                {/* Right Stacked Editorial Duo */}
+                <div className="editorial-duo">
+                  <Link href={umkmService.actions.guide} className="duo-card feature-umkm">
+                    <div className="duo-art">
+                      <Image
+                        alt=""
+                        src="/world/umkm.webp"
+                        width={220}
+                        height={160}
+                      />
+                    </div>
+                    <div className="duo-body">
+                      <span className="art-label-inline">
+                        <Store size={12} /> Pengembangan Usaha
+                      </span>
+                      <h3>Pendampingan UMKM</h3>
+                      <p>{umkmService.summary}</p>
+                      <span className="duo-meta">
+                        {umkmService.buildingName} · Dinas Koperasi & UMKM
+                      </span>
+                    </div>
+                    <span className="card-arrow">
+                      <ArrowUpRight size={18} />
+                    </span>
+                  </Link>
+
+                  <Link href={panganService.actions.guide} className="duo-card feature-pangan">
+                    <div className="duo-art">
+                      <Image
+                        alt=""
+                        src="/world/pangan.webp"
+                        width={220}
+                        height={160}
+                      />
+                    </div>
+                    <div className="duo-body">
+                      <span className="art-label-inline">
+                        <Wheat size={12} /> Keamanan Pangan
+                      </span>
+                      <h3>Panduan SPP-IRT</h3>
+                      <p>{panganService.summary}</p>
+                      <span className="duo-meta">
+                        {panganService.buildingName} · Dinas Kesehatan
+                      </span>
+                    </div>
+                    <span className="card-arrow">
+                      <ArrowUpRight size={18} />
+                    </span>
+                  </Link>
+                </div>
+              </div>
+
+              {/* ARCHITECTURAL INDEX ROWS (Buildings 04–07) */}
+              <div className="village-index" aria-label="Gedung layanan lainnya di Desa Civitown">
+                {directoryIndexServices.map((svc) => {
+                  const site = locations[svc.buildingId];
+                  const inst = institutions[svc.institutionId];
+                  return (
+                    <div key={svc.id} className="index-row">
+                      <span className="index-num" style={{ backgroundColor: site.ink }}>
+                        {site.number}
+                      </span>
+                      <div className="index-main">
+                        <div className="index-eyebrow">
+                          {svc.buildingName} · {inst.shortName}
+                        </div>
+                        <h3>{svc.title}</h3>
+                      </div>
+                      <p className="index-desc">{svc.summary}</p>
+                      <div className="index-actions">
+                        <Link
+                          href={svc.actions.village}
+                          className="index-map-btn"
+                          title={`Fokus ${svc.buildingName} di peta 3D`}
+                        >
+                          <MapPin size={14} />
+                          Peta 3D
+                        </Link>
+                        <Link href={svc.actions.guide} className="index-guide-btn">
+                          Panduan
+                          <ArrowUpRight size={14} />
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </section>
-          )}
-        </>
-      )}
+
+            {auth.role === "super_admin" ? (
+              <section className="help-band">
+                <span className="help-symbol">
+                  <ShieldCheck size={24} />
+                </span>
+                <div>
+                  <h2>Pusat kendali Super Admin lintas 5 instansi</h2>
+                  <p>Pantau seluruh antrean permohonan, kinerja instansi, dan jejak audit sistem CIVITOWN.</p>
+                </div>
+                <Link href="/admin/super">
+                  Buka Dasbor Super Admin
+                  <ChevronRight size={16} />
+                </Link>
+                <Sprout className="help-plant" size={62} aria-hidden="true" />
+              </section>
+            ) : (
+              <section className="help-band">
+                <span className="help-symbol">
+                  <HandHelping size={26} />
+                </span>
+                <div>
+                  <h2>Perlu arahan personal untuk legalitas usaha Anda?</h2>
+                  <p>Konsultasikan kebutuhan KBLI, SPP-IRT, atau halal langsung dengan petugas CIVITOWN.</p>
+                </div>
+                <Link href="/pendampingan">
+                  Ajukan pendampingan
+                  <ChevronRight size={16} />
+                </Link>
+                <Sprout className="help-plant" size={62} aria-hidden="true" />
+              </section>
+            )}
+          </>
+        )}
+      </div>
     </main>
   );
 }

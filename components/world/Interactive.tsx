@@ -23,26 +23,33 @@ interface Props extends VillageProps {
   onFailure: () => void;
 }
 
-const focusPoint = new Vector3(0, .9, -2.5);
+/**
+ * Spatial camera targets:
+ * - explorePoint: centered tabletop architectural overview for full Village Exploration State
+ * - showcasePoint: asymmetrically offset so the 3D village sits majestically on the right-center
+ *   above the bottom floating cards while leaving warm breathing room for the left editorial headline.
+ */
+const explorePoint = new Vector3(0, .9, -2.35);
+const showcasePoint = new Vector3(-7.4, .9, .35);
 const anchors = locationIds.map(id => new Vector3(locations[id].x, locations[id].height, locations[id].z));
 
-const daySunPos = new Vector3(-14, 26, -10);
-const duskSunPos = new Vector3(-24, 13.5, -13);
-const daySunColor = new Color("#fff2d6");
-const duskSunColor = new Color("#ffaa55");
-const dayHemiSky = new Color("#fdf8ec");
-const duskHemiSky = new Color("#ffcca0");
-const dayHemiGround = new Color("#98a691");
-const duskHemiGround = new Color("#445862");
-const dayRimColor = new Color("#e2e7d9");
-const duskRimColor = new Color("#8caad0");
-const dayShadowColor = new Color("#4a5343");
-const duskShadowColor = new Color("#273044");
-const hoverEmissive = new Color("#cfa055");
+const daySunPos = new Vector3(-16, 27, -11);
+const duskSunPos = new Vector3(-25, 13, -14);
+const daySunColor = new Color("#fff0d0");
+const duskSunColor = new Color("#ffa64d");
+const dayHemiSky = new Color("#fcf7ea");
+const duskHemiSky = new Color("#ffc99a");
+const dayHemiGround = new Color("#9ca68f");
+const duskHemiGround = new Color("#435460");
+const dayRimColor = new Color("#f2e7d2");
+const duskRimColor = new Color("#8aa9d4");
+const dayShadowColor = new Color("#454c3d");
+const duskShadowColor = new Color("#252d40");
+const hoverEmissive = new Color("#cf9e52");
 const duskEmissive = new Color("#ffba66");
-const authorizedEmissive = new Color("#4da377");
+const authorizedEmissive = new Color("#4c9c72");
 const fullBuildingTint = new Color("#ffffff");
-const lockedBuildingTint = new Color("#9ba59f");
+const lockedBuildingTint = new Color("#9ba39b");
 
 function objectSite(object: Object3D): BuildingId | undefined {
   let ancestor: Object3D | null = object;
@@ -63,24 +70,32 @@ function disposeScene(scene: Group) {
   for (const mat of materials) mat.dispose();
 }
 
-/** Lightweight procedural sky/warm-bounce PMREM environment for soft diorama GI. */
+/**
+ * Procedural architectural studio PMREM environment:
+ * Warm ivory sky dome, sunlit golden bounce orb, soft horizon band, and warm sage-stone ground
+ * so roofs, stucco, and canal water reflect natural architectural daylight.
+ */
 function buildStudioEnvironment(gl: WebGLRenderer) {
   const pmrem = new PMREMGenerator(gl);
   pmrem.compileEquirectangularShader();
   const envScene = new ThreeScene();
-  const domeGeo = new SphereGeometry(12, 16, 12);
-  const domeMat = new MeshBasicMaterial({ color: "#eaf1e4", side: BackSide });
-  const sunGeo = new SphereGeometry(2.4, 12, 8);
-  const sunMat = new MeshBasicMaterial({ color: "#fff2d0" });
-  const groundGeo = new SphereGeometry(11.6, 12, 8, 0, Math.PI * 2, Math.PI * .52, Math.PI * .48);
-  const groundMat = new MeshBasicMaterial({ color: "#a5b596", side: BackSide });
+  const domeGeo = new SphereGeometry(12, 18, 12);
+  const domeMat = new MeshBasicMaterial({ color: "#f3ede0", side: BackSide });
+  const horizonGeo = new SphereGeometry(11.8, 18, 8, 0, Math.PI * 2, Math.PI * .36, Math.PI * .22);
+  const horizonMat = new MeshBasicMaterial({ color: "#f9ebd1", side: BackSide });
+  const sunGeo = new SphereGeometry(2.6, 12, 8);
+  const sunMat = new MeshBasicMaterial({ color: "#fff6dc" });
+  const groundGeo = new SphereGeometry(11.6, 14, 8, 0, Math.PI * 2, Math.PI * .52, Math.PI * .48);
+  const groundMat = new MeshBasicMaterial({ color: "#adb69b", side: BackSide });
   const dome = new Mesh(domeGeo, domeMat);
+  const horizon = new Mesh(horizonGeo, horizonMat);
   const sun = new Mesh(sunGeo, sunMat);
-  sun.position.set(-5, 7, -4);
+  sun.position.set(-5.5, 7.2, -4.2);
   const ground = new Mesh(groundGeo, groundMat);
-  envScene.add(dome, sun, ground);
-  const target = pmrem.fromScene(envScene, .04);
+  envScene.add(dome, horizon, sun, ground);
+  const target = pmrem.fromScene(envScene, .035);
   domeGeo.dispose(); domeMat.dispose();
+  horizonGeo.dispose(); horizonMat.dispose();
   sunGeo.dispose(); sunMat.dispose();
   groundGeo.dispose(); groundMat.dispose();
   pmrem.dispose();
@@ -92,6 +107,7 @@ function Scene({
   onSelect,
   command,
   atmosphere = "siang",
+  viewMode = "showcase",
   managedBuildingIds,
   isAdminScoped = false,
   pins,
@@ -122,8 +138,8 @@ function Scene({
   const rimLight = useRef<DirectionalLight>(null);
   const shadowMat = useRef<ShadowMaterial>(null);
 
-  const compact = size.width / size.height <= 1.5;
-  const viewVector = useMemo(() => compact ? new Vector3(24, 26, 23) : new Vector3(12, 23, 31), [compact]);
+  const compact = size.width <= 920 || size.width / size.height <= 1.25;
+  const viewVector = useMemo(() => compact ? new Vector3(17, 25, 29) : new Vector3(13, 22.5, 30.5), [compact]);
   const view = compact ? villageViews.compact : villageViews.overview;
   const overviewWidth = view.width * Math.max(1, size.width / size.height * view.pixels[1] / view.pixels[0]);
   const selectedId = selected && Object.hasOwn(locations, selected) ? selected as BuildingId : undefined;
@@ -166,16 +182,17 @@ function Scene({
           node.raycast = () => {};
           const mat = node.material;
           if (mat instanceof MeshStandardMaterial && !sharedTuned.has(mat)) {
-            mat.roughness = .87;
-            mat.envMapIntensity = .12;
+            const isWater = /water|canal|pond|fountain/i.test(node.name) || /water/i.test(mat.name);
+            mat.roughness = isWater ? .28 : .86;
+            mat.envMapIntensity = isWater ? .55 : .2;
             sharedTuned.add(mat);
           }
           return;
         }
         if (!colors[id]) {
           const material = (node.material as MeshStandardMaterial).clone();
-          material.roughness = .85;
-          material.envMapIntensity = .15;
+          material.roughness = .8;
+          material.envMapIntensity = .24;
           material.emissive.copy(hoverEmissive);
           material.emissiveIntensity = 0;
           colors[id] = material;
@@ -194,12 +211,12 @@ function Scene({
   useLayoutEffect(() => {
     const { camera, gl } = getRenderer();
     const orbit = new OrbitControls(camera, gl.domElement);
-    compassHost.current = gl.domElement.closest(".world-frame");
-    orbit.enableDamping = true; orbit.dampingFactor = .11; orbit.rotateSpeed = .5;
-    orbit.zoomSpeed = .78; orbit.panSpeed = .71;
-    orbit.minPolarAngle = Math.PI * .17; orbit.maxPolarAngle = Math.PI * .39;
-    orbit.minZoom = .79; orbit.maxZoom = 2.85;
-    orbit.maxTargetRadius = 16; orbit.cursor.copy(focusPoint);
+    compassHost.current = gl.domElement.closest(".explorer");
+    orbit.enableDamping = true; orbit.dampingFactor = .1; orbit.rotateSpeed = .52;
+    orbit.zoomSpeed = .78; orbit.panSpeed = .72;
+    orbit.minPolarAngle = Math.PI * .16; orbit.maxPolarAngle = Math.PI * .39;
+    orbit.minZoom = .78; orbit.maxZoom = 2.9;
+    orbit.maxTargetRadius = 18; orbit.cursor.copy(explorePoint);
     orbit.screenSpacePanning = false;
     orbit.addEventListener("start", () => { inFlight.current = false; });
     orbit.addEventListener("change", () => { projectionDirty.current = true; invalidate(); });
@@ -220,11 +237,30 @@ function Scene({
     const half = overviewWidth / 2;
     camera.left = -half; camera.right = half;
     camera.top = half * size.height / size.width; camera.bottom = -camera.top;
-    camera.near = .1; camera.far = 180; camera.updateProjectionMatrix();
+    camera.near = .1; camera.far = 190; camera.updateProjectionMatrix();
+
+    // In Homepage Showcase State, keep wheel scrolling free so users glide smoothly to below-the-fold content.
+    // Wheel zoom activates automatically in Village Exploration State and Building Focus State (plus +/- buttons always work).
+    orbit.enableZoom = viewMode === "explore" || Boolean(selectedId);
+
     const focus = selectedId ? locations[selectedId] : null;
-    target.current.copy(focus ? new Vector3(focus.x, 1.75, focus.z) : focusPoint);
+    if (focus) {
+      // Offset target slightly west on desktop so the focused building shines cleanly beside the left floating card
+      const panelOffsetX = compact ? 0 : -3.4;
+      const panelOffsetZ = compact ? 0 : .85;
+      target.current.set(focus.x + panelOffsetX, 1.65, focus.z + panelOffsetZ);
+      destinationZoom.current = compact ? 1.94 : 1.84;
+    } else if (!compact && viewMode === "showcase") {
+      // Asymmetrical architectural showcase framing: village occupies right-center with clean margin around headline, navbar, and dock
+      target.current.copy(showcasePoint);
+      destinationZoom.current = .94;
+    } else {
+      // Centered full-viewport exploration vantage
+      target.current.copy(explorePoint);
+      destinationZoom.current = compact ? 1.0 : 1.08;
+    }
+
     destination.current.copy(target.current).add(viewVector);
-    destinationZoom.current = focus ? (compact ? 1.96 : 1.72) : 1;
     priority.current = selectedId;
     if (!painted.current || reduced.current) {
       orbit.target.copy(target.current); camera.position.copy(destination.current);
@@ -232,15 +268,17 @@ function Scene({
       orbit.update();
     }
     inFlight.current = true; invalidate();
-  }, [getRenderer, compact, invalidate, overviewWidth, selectedId, size.height, size.width, viewVector]);
+  }, [getRenderer, compact, invalidate, overviewWidth, selectedId, size.height, size.width, viewMode, viewVector]);
 
   useEffect(() => {
     const orbit = controls.current;
     if (!command || !orbit) return;
     const camera = getRenderer().camera as OrthographicCamera;
     if (command.kind === "reset") {
-      target.current.copy(focusPoint); destination.current.copy(focusPoint).add(viewVector);
-      destinationZoom.current = 1;
+      const restTarget = !compact && viewMode === "showcase" ? showcasePoint : explorePoint;
+      target.current.copy(restTarget);
+      destination.current.copy(restTarget).add(viewVector);
+      destinationZoom.current = !compact && viewMode === "showcase" ? .94 : (compact ? 1.0 : 1.08);
     } else if (command.kind === "north") {
       target.current.copy(orbit.target);
       destination.current.copy(orbit.target).add(viewVector);
@@ -251,7 +289,7 @@ function Scene({
       destinationZoom.current = MathUtils.clamp((inFlight.current ? destinationZoom.current : camera.zoom) * factor, orbit.minZoom, orbit.maxZoom);
     }
     inFlight.current = true; invalidate();
-  }, [getRenderer, command, invalidate, viewVector]);
+  }, [getRenderer, command, compact, invalidate, viewMode, viewVector]);
 
   useEffect(() => {
     const el = getRenderer().gl.domElement;
@@ -283,7 +321,7 @@ function Scene({
     const dt = Math.min(delta, .06);
     if (inFlight.current) {
       projectionDirty.current = true;
-      const mix = reduced.current ? 1 : 1 - Math.exp(-6.9 * dt);
+      const mix = reduced.current ? 1 : 1 - Math.exp(-6.6 * dt);
       orbit.target.lerp(target.current, mix); camera.position.lerp(destination.current, mix);
       camera.zoom = MathUtils.lerp(camera.zoom, destinationZoom.current, mix); camera.updateProjectionMatrix();
       if (camera.position.distanceToSquared(destination.current) < .00002 && Math.abs(camera.zoom - destinationZoom.current) < .001) {
@@ -292,33 +330,33 @@ function Scene({
       } else invalidate();
     }
 
-    // Smoothly transition atmosphere lighting between siang (day) and senja (golden hour).
+    // Smoothly transition atmosphere lighting between siang (architectural sunlit day) and senja (golden twilight).
     const duskDelta = desiredDusk.current - duskMix.current;
     if (Math.abs(duskDelta) > .002 || !painted.current) {
-      duskMix.current = reduced.current ? desiredDusk.current : MathUtils.lerp(duskMix.current, desiredDusk.current, 1 - Math.exp(-5.2 * dt));
+      duskMix.current = reduced.current ? desiredDusk.current : MathUtils.lerp(duskMix.current, desiredDusk.current, 1 - Math.exp(-5.0 * dt));
       if (Math.abs(desiredDusk.current - duskMix.current) <= .002) duskMix.current = desiredDusk.current;
       else invalidate();
       const d = duskMix.current;
       if (hemiLight.current) {
         hemiLight.current.color.copy(dayHemiSky).lerp(duskHemiSky, d);
         hemiLight.current.groundColor.copy(dayHemiGround).lerp(duskHemiGround, d);
-        hemiLight.current.intensity = MathUtils.lerp(.96, .72, d);
+        hemiLight.current.intensity = MathUtils.lerp(1.02, .74, d);
       }
       if (sunLight.current) {
         sunLight.current.position.copy(daySunPos).lerp(duskSunPos, d);
         sunLight.current.color.copy(daySunColor).lerp(duskSunColor, d);
-        sunLight.current.intensity = MathUtils.lerp(2.65, 3.0, d);
+        sunLight.current.intensity = MathUtils.lerp(2.76, 3.05, d);
         gl.shadowMap.needsUpdate = true;
       }
       if (rimLight.current) {
         rimLight.current.color.copy(dayRimColor).lerp(duskRimColor, d);
-        rimLight.current.intensity = MathUtils.lerp(.20, .48, d);
+        rimLight.current.intensity = MathUtils.lerp(.32, .52, d);
       }
       if (shadowMat.current) {
         shadowMat.current.color.copy(dayShadowColor).lerp(duskShadowColor, d);
-        shadowMat.current.opacity = MathUtils.lerp(.24, .32, d);
+        shadowMat.current.opacity = MathUtils.lerp(.23, .31, d);
       }
-      gl.toneMappingExposure = MathUtils.lerp(1.0, .96, d);
+      gl.toneMappingExposure = MathUtils.lerp(1.03, .97, d);
     }
 
     orbit.update(dt); camera.updateMatrixWorld();
@@ -335,12 +373,13 @@ function Scene({
         const x = (.5 + projected.x * .5) * size.width, y = (.5 - projected.y * .5) * size.height;
         pin.style.setProperty("--live-x", x.toFixed(1) + "px");
         pin.style.setProperty("--live-y", y.toFixed(1) + "px");
-        const topEdge = id === selectedId ? 26 : 38;
-        const inBounds = x > 16 && x < size.width - 16 && y > topEdge && y < size.height - 10;
+        const topEdge = compact ? 26 : 82;
+        const bottomEdge = compact ? size.height - 12 : size.height - 56;
+        const inBounds = x > 18 && x < size.width - 18 && y > topEdge && y < bottomEdge;
         const hitsHud = hasFocus && id !== selectedId && (
-          (x < 178 && y < 64) ||
-          (x > size.width - 74 && y < 66) ||
-          (x > size.width - 216 && y > size.height - 64)
+          (!compact && x < 465) ||
+          (x > size.width - 80 && y < 120) ||
+          (x > size.width - 230 && y > size.height - 76)
         );
         pin.setAttribute("data-visible", String(inBounds && !hitsHud));
         pin.setAttribute("data-receded", String(hasFocus && id !== selectedId));
@@ -360,14 +399,14 @@ function Scene({
           material.emissiveIntensity = isSelected ? .035 : isHovered ? .05 : 0;
         } else if (isOwnAuthorized) {
           material.color.copy(fullBuildingTint);
-          material.roughness = .80;
-          material.emissive.copy(authorizedEmissive).lerp(hoverEmissive, isHovered ? .6 : .22);
-          material.emissiveIntensity = isHovered ? .16 + warmBase : isSelected ? .095 + warmBase : .06 + warmBase;
+          material.roughness = .78;
+          material.emissive.copy(authorizedEmissive).lerp(hoverEmissive, isHovered ? .55 : .22);
+          material.emissiveIntensity = isHovered ? .16 + warmBase : isSelected ? .10 + warmBase : .06 + warmBase;
         } else {
           material.color.copy(fullBuildingTint);
-          material.roughness = .85;
+          material.roughness = .80;
           material.emissive.copy(hoverEmissive).lerp(duskEmissive, duskMix.current);
-          material.emissiveIntensity = isHovered ? .12 + warmBase : isSelected ? .045 + warmBase : warmBase;
+          material.emissiveIntensity = isHovered ? .13 + warmBase : isSelected ? .055 + warmBase : warmBase;
         }
       }
     }
@@ -388,15 +427,15 @@ function Scene({
   }
 
   return <>
-    <hemisphereLight ref={hemiLight} color="#fff6e0" groundColor="#8fa892" intensity={.96} />
-    <directionalLight ref={sunLight} position={[-14, 26, -10]} intensity={2.65} color="#ffefd0" castShadow
+    <hemisphereLight ref={hemiLight} color="#fcf7ea" groundColor="#9ca68f" intensity={1.02} />
+    <directionalLight ref={sunLight} position={[-16, 27, -11]} intensity={2.76} color="#fff0d0" castShadow
       shadow-mapSize-width={compact ? 1024 : 2048} shadow-mapSize-height={compact ? 1024 : 2048}
-      shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={21} shadow-camera-bottom={-21}
-      shadow-intensity={.88} shadow-radius={2.4} shadow-camera-near={.1} shadow-camera-far={72} shadow-bias={-.00018} shadow-normalBias={.022} />
-    <directionalLight ref={rimLight} position={[16, 15, 14]} intensity={.20} color="#cfe6dc" />
+      shadow-camera-left={-24} shadow-camera-right={24} shadow-camera-top={23} shadow-camera-bottom={-23}
+      shadow-intensity={.86} shadow-radius={2.8} shadow-camera-near={.1} shadow-camera-far={76} shadow-bias={-.00018} shadow-normalBias={.022} />
+    <directionalLight ref={rimLight} position={[18, 16, 14]} intensity={.32} color="#f2e7d2" />
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -.937, 0]} receiveShadow raycast={() => {}}>
-      <planeGeometry args={[130, 130]} />
-      <shadowMaterial ref={shadowMat} color="#445744" transparent opacity={.24} depthWrite={false} side={DoubleSide} />
+      <planeGeometry args={[140, 140]} />
+      <shadowMaterial ref={shadowMat} color="#454c3d" transparent opacity={.23} depthWrite={false} side={DoubleSide} />
     </mesh>
     {scene && <>
       <primitive object={scene} onClick={(event: ThreeEvent<MouseEvent>) => {
@@ -421,12 +460,12 @@ function Scene({
 
 export default function Interactive(props: Props) {
   return <Canvas orthographic frameloop="demand" dpr={[1, 1.65]}
-    camera={{ position: [12, 23.9, 31], near: .1, far: 180 }}
+    camera={{ position: [13, 23, 30.5], near: .1, far: 190 }}
     gl={{ alpha: true, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: false }}
     shadows={{ type: PCFShadowMap, autoUpdate: false, needsUpdate: true }}
     onCreated={({ gl }) => {
       gl.setClearColor(new Color("#efe9dc"), 0);
-      gl.toneMapping = ACESFilmicToneMapping; gl.toneMappingExposure = 1.02;
+      gl.toneMapping = ACESFilmicToneMapping; gl.toneMappingExposure = 1.03;
       gl.domElement.style.cursor = "grab";
       gl.domElement.setAttribute("aria-label", "Desa tiga dimensi, pilih lokasi melalui tombol pada peta");
     }}

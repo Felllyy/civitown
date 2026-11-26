@@ -46,13 +46,25 @@ The five institution dashboards aggregate their buildings. For example, DPMPTSP 
 - Super Admin dashboard (`/admin/super`): Global KPIs, 5 institution cards, cross-institution application review table, and security audit log; strictly blocks non-Super-Admin roles.
 - Responsive fix in `components/platform/platform.module.css` (`minmax(0, 1fr)` & `min-width: 0`) eliminating mobile horizontal overflow on data tables.
 
+## Complete UI/UX Architectural Transformation (Reference-Inspired Editorial System)
+- **Full-Viewport 3D Showcase Architecture (`app/page.tsx`, `app/home.css`, `components/home/Explorer.tsx`)**:
+  - Transformed `/` into a full-viewport (`calc(100dvh - 24px)`) rounded architectural canvas with integrated floating pill top navigation (`Header.tsx` overlay mode with mathematical desktop centering & scrolled brand pill backdrop), left vertical floating utility dock (`SidebarRail.tsx` with 6 citizen shortcuts `Beranda`, `Jelajahi Desa`, `Direktori Layanan`, `Pendampingan`, `Riwayat Pengajuan`, `Akun`, dark hover tooltips, and live state sync), subtle left sky mist veil, and 3 distinct interaction states:
+    1. **Homepage Showcase State (`data-state="showcase"`)**: Two-line editorial headline (`Satu Desa. / Beragam Layanan.`), asymmetrical right-center 3D framing with free wheel page-scrolling, and 3 floating bottom bento cards (Featured Building spotlight, live SQLite metrics strip, dark obsidian-pine CTA card).
+    2. **Village Exploration State (`data-state="explore"`)**: Collapses hero headline & bottom bento dock smoothly, glides the 3D village to center full-bleed with wheel zoom active, opens `Denah desa`, and provides `Ringkasan Beranda` return pill.
+    3. **Building Focus State (`data-state="focus"`)**: Glides camera right-offset on desktop so the focused 3D building stands cleanly beside the floating institutional detail card (`left: 98px`), with `‹ 1/7 ›` tour controls and full RBAC/IBAC authority badges.
+- **Enhanced 3D Studio Presentation (`components/world/Interactive.tsx`, `components/world/village.module.css`)**:
+  - Warm ivory/golden procedural PMREM studio lighting, tuned 3-point sunlit/dusk light rig, specular canal water vs matte roof material separation, desktop asymmetrical showcase/explore/focus camera choreography, and compact numbered circle pins below `860px` container width for zero tablet/mobile pin collisions.
+- **Asymmetrical Below-the-Fold & Cohesive Subpages**:
+  - Replaced uniform 3-card grid below the fold with an asymmetrical editorial bento (lead NIB card + stacked UMKM/SPP-IRT duo + numbered architectural directory index rows `04`–`07` + dark obsidian-pine callout).
+  - Polished `/masuk` split-stage above-the-fold framing (`portal.module.css`), mobile scrollable tabs & balanced 5th KPI card on `/dasbor` & `/admin/*` (`platform.module.css`), bulletproof single-chevron institution filter on `/layanan` (`Directory.tsx`, `services.module.css`), and styled `app/not-found.tsx`.
+
 ## Verification Results (Latest Run)
 - `npm run lint` (`eslint .`): **Passed** (0 errors, 0 warnings)
 - `npm run typecheck` (`next typegen && tsc --noEmit`): **Passed**
-- `npm test` (`lib/assistance/workflow.test.mjs`): **Passed** (1/1)
+- `npm test` (`lib/assistance/workflow.test.mjs`, `lib/platform/map-stats.test.mjs`): **Passed** (2/2)
 - `npm run build` (`next build`): **Passed**
-- `npx playwright test` (`tests/auth-rbac.spec.ts`, `tests/platform.spec.ts`, `tests/village.spec.ts`, `tests/assistance.spec.ts`): **Passed** (8/8, covering all 12 auth/RBAC/3D scenarios)
-- Live browser visual inspection (`1440×900` desktop & `390×844` mobile on `http://localhost:3000`): Verified `/masuk`, admin DPMPTSP `/` (auto-focus, highlight, locked building dimming & panel, reload persistence), `/admin/super`, and mobile `390×844` zero horizontal overflow with 0 console/page errors.
+- `npx playwright test` (`tests/auth-rbac.spec.ts`, `tests/platform.spec.ts`, `tests/village.spec.ts`, `tests/assistance.spec.ts`): **Passed** (9/9, covering all 7 3D buildings, 3 homepage states, RBAC/IBAC isolation, and no-JS directory search)
+- Live multi-viewport visual QA (`1440×900`, `1280×800`, `820×1180`, `390×844` on `http://localhost:3000`): Verified Showcase State, Exploration State, Building Focus State, below-the-fold editorial content, `/masuk`, `/layanan`, `/dasbor`, and Admin DPMPTSP `/admin/dpmptsp` & `/` with zero pin overlaps, zero horizontal overflow, and zero console/page errors.
 
 ## Operator Provisioning
 - Local development (`NODE_ENV !== "production"`) auto-seeds demo accounts (`warga.demo`, 5 institution admins, and `superadmin`) plus sample UMKM applications on first run.

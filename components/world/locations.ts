@@ -35,11 +35,14 @@ export const villageViews = {
   compact: { width: 42.8, pixels: [892, 754] },
 } as const;
 
+export type VillageViewMode = "showcase" | "explore";
+
 export interface VillageProps {
   selected: string | null;
   onSelect: (id: string) => void;
   command: { kind: "in" | "out" | "reset" | "north"; seq: number } | null;
   atmosphere?: Atmosphere;
+  viewMode?: VillageViewMode;
   stats?: Record<BuildingId, BuildingMapStat>;
   managedBuildingIds: readonly BuildingId[];
   isAdminScoped?: boolean;

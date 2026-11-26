@@ -87,10 +87,12 @@ export default function Header({ auth: serverAuth }: { auth?: AuthIdentity | nul
   const dialog = useRef<HTMLDialogElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [openMenuPath, setOpenMenuPath] = useState<string | null>(null);
+  const [scrolled, setScrolled] = useState(false);
   const menu = openMenuPath === `${pathname}:${auth?.id ?? "guest"}`;
   const setMenu = (next: boolean) =>
     setOpenMenuPath(next ? `${pathname}:${auth?.id ?? "guest"}` : null);
   const [query, setQuery] = useState("");
+  const isHome = pathname === "/";
   const navigation = getNavigationItems(auth);
   const results = services.filter((s) =>
     [s.title, s.buildingName, s.category, ...s.keywords]
@@ -140,15 +142,24 @@ export default function Header({ auth: serverAuth }: { auth?: AuthIdentity | nul
     }
     window.addEventListener("keydown", keydown);
     window.addEventListener("civitown:open-search", onCustomSearch);
+    const onScroll = () => setScrolled(window.scrollY > 36);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("keydown", keydown);
       window.removeEventListener("civitown:open-search", onCustomSearch);
+      window.removeEventListener("scroll", onScroll);
     };
   }, [menu]);
 
   return (
     <>
-      <header className="global-header" data-auth-role={auth?.role ?? "guest"}>
+      <header
+        className="global-header"
+        data-auth-role={auth?.role ?? "guest"}
+        data-overlay={isHome ? "true" : "false"}
+        data-scrolled={scrolled ? "true" : "false"}
+      >
         <div className="nav-inner shell">
           <Brand />
 
@@ -160,6 +171,17 @@ export default function Header({ auth: serverAuth }: { auth?: AuthIdentity | nul
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
+                  onClick={
+                    item.href === "/" && isHome
+                      ? (event) => {
+                          event.preventDefault();
+                          window.dispatchEvent(
+                            new CustomEvent("civitown:village-mode", { detail: "explore" }),
+                          );
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }
+                      : undefined
+                  }
                 >
                   {item.text}
                 </Link>
