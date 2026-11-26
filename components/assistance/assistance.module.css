@@ -4,10 +4,10 @@
   --muted: #615d54;
   --line: rgba(128, 118, 100, 0.22);
   --paper: rgba(253, 250, 244, 0.92);
-  width: min(1180px, calc(100% - 64px));
+  width: min(100%, var(--container-max, 1240px));
   min-height: 68vh;
   margin: 0 auto;
-  padding: 20px 0 82px;
+  padding: clamp(20px, 2.4vw, 32px) 0 clamp(56px, 6vw, 84px);
   color: var(--ink);
 }
 .page *, .page *::before, .page *::after { box-sizing: border-box; }
@@ -150,13 +150,13 @@
 .eventStatus,.staffLabel { color: #685c48; font-size: .76rem; gap: 3px; }
 .eventStatus,.timeline .preserved { margin-top: 5px; }
 @media (max-width: 800px) {
-  .page { width: calc(100% - 36px); padding: 16px 0 54px; }
-  .layout,.detailLayout { grid-template-columns: minmax(0,1.45fr) minmax(210px,.85fr); gap: 14px; }
+  .page { width: 100%; padding: 16px 0 54px; }
+  .layout,.detailLayout { grid-template-columns: minmax(0,1.45fr) minmax(210px,.85fr); gap: 16px; }
   .authLayout { grid-template-columns: .75fr 1.1fr; }
   .authArt { padding: 19px; }
 }
 @media (max-width: 650px) {
-  .page { width: calc(100% - 28px); }
+  .page { width: 100%; }
   .intro { padding: 22px 0 20px; }
   .layout,.detailLayout,.authLayout { grid-template-columns: minmax(0, 1fr); }
   .authLayout { margin-top: 18px; border-radius: 22px; }

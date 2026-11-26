@@ -1,7 +1,7 @@
 .portalPage {
-  width: min(94%, 1260px);
+  width: min(100%, var(--container-max, 1240px));
   margin: 0 auto;
-  padding: clamp(8px, 1.4vw, 18px) 0 36px;
+  padding: clamp(12px, 1.6vw, 22px) 0 40px;
 }
 
 .stage {
@@ -504,7 +504,7 @@
 
 @media (max-width: 560px) {
   .portalPage {
-    width: calc(100% - 28px);
+    width: 100%;
     padding-top: 10px;
   }
   .stage {

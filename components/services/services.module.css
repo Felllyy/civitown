@@ -7,9 +7,9 @@
   --display: var(--font-display, "Instrument Serif"), Georgia, serif;
   --accent: #685942;
   --tint: #ede6d8;
-  width: min(1240px, calc(100% - clamp(2rem, 6vw, 5rem)));
+  width: min(100%, var(--container-max, 1240px));
   margin: 0 auto;
-  padding: 18px 0 84px;
+  padding: clamp(20px, 2.4vw, 32px) 0 clamp(56px, 6vw, 84px);
   color: var(--ink);
 }
 .page *, .page *::before, .page *::after { box-sizing: border-box; }
@@ -370,7 +370,7 @@
 }
 
 @media (max-width: 740px) {
-  .page { width: calc(100% - 2rem); padding-top: 12px; }
+  .page { width: 100%; padding-top: 14px; }
   .directoryIntro { align-items: flex-start; flex-direction: column; gap: 13px; margin-top: 14px; margin-bottom: 18px; }
   .directoryIntro p,.guideHero p { font-size: 14px; }
   .mapLink { padding: 8px 14px; }

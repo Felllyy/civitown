@@ -6,17 +6,19 @@
  * FULL-VIEWPORT ARCHITECTURAL 3D SHOWCASE FOLIO (REFERENCE COMPOSITION)
  * ========================================================================== */
 .home-hero-frame {
-  padding: 12px 14px 0;
+  padding: 16px 20px 0;
+  max-width: var(--folio-max, 1520px);
+  margin-inline: auto;
   --hero-depth: 0;
 }
 
 .explorer {
   position: relative;
   isolation: isolate;
-  height: calc(100dvh - 24px);
-  min-height: 670px;
-  max-height: 980px;
-  border-radius: 30px;
+  height: calc(100dvh - 32px);
+  min-height: 680px;
+  max-height: 920px;
+  border-radius: 32px;
   overflow: hidden;
   background:
     radial-gradient(ellipse 68% 58% at 68% 36%, rgba(254, 250, 240, 0.94) 0%, transparent 62%),
@@ -109,9 +111,9 @@
  * ========================================================================== */
 .stage-hud-top {
   position: absolute;
-  top: 86px;
-  left: 98px;
-  right: 26px;
+  top: 84px;
+  left: 96px;
+  right: 32px;
   z-index: 5;
   display: flex;
   align-items: flex-start;
@@ -252,8 +254,8 @@ button.map-north:hover {
  * ========================================================================== */
 .hero-copy {
   position: absolute;
-  left: 100px;
-  top: 43%;
+  left: 96px;
+  top: 41%;
   transform: translateY(-50%);
   z-index: 4;
   max-width: 410px;
@@ -393,14 +395,14 @@ button.map-north:hover {
  * ========================================================================== */
 .hero-dock {
   position: absolute;
-  left: 98px;
-  right: 26px;
-  bottom: 72px;
+  left: 96px;
+  right: 32px;
+  bottom: 76px;
   z-index: 5;
   display: grid;
   grid-template-columns: minmax(0, 1.48fr) minmax(0, 0.98fr) minmax(240px, 0.72fr);
   align-items: stretch;
-  gap: 14px;
+  gap: 16px;
   transition:
     opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
@@ -671,16 +673,16 @@ button.map-north:hover {
  * ========================================================================== */
 .explore-bar {
   position: absolute;
-  left: 98px;
-  right: 26px;
-  bottom: 16px;
+  left: 96px;
+  right: 32px;
+  bottom: 18px;
   z-index: 6;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   min-height: 44px;
-  padding: 5px 10px 5px 16px;
+  padding: 5px 10px 5px 18px;
   border-radius: 999px;
   background: rgba(253, 250, 244, 0.86);
   backdrop-filter: blur(20px);
@@ -818,8 +820,8 @@ button.map-north:hover {
  * ========================================================================== */
 .map-menu-wrap {
   position: absolute;
-  right: 26px;
-  bottom: 72px;
+  right: 32px;
+  bottom: 76px;
   z-index: 9;
 }
 .location-menu,
@@ -960,14 +962,14 @@ button.map-north:hover {
 
 .building-panel {
   position: absolute;
-  left: 98px;
-  top: 52%;
+  left: 96px;
+  top: 51%;
   transform: translateY(-50%);
   z-index: 7;
-  width: clamp(320px, 28vw, 398px);
+  width: clamp(330px, 28vw, 404px);
   max-height: calc(100% - 178px);
   overflow-y: auto;
-  padding: 18px 20px 15px;
+  padding: 20px 22px 18px;
   animation: panelEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .panel-badge-row {
@@ -1277,18 +1279,18 @@ button.map-north:hover {
  * BELOW THE FOLD: ASYMMETRICAL EDITORIAL SHOWCASE & INDEX
  * ========================================================================== */
 .home-below {
-  padding-top: 52px;
-  padding-bottom: 12px;
+  padding-top: clamp(56px, 5.5vw, 80px);
+  padding-bottom: 16px;
 }
 .featured-section {
-  margin: 0 0 44px;
+  margin: 0 0 clamp(44px, 4.8vw, 64px);
 }
 .section-intro {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 24px;
+  gap: 20px;
+  margin-bottom: 22px;
 }
 .section-tag {
   display: flex;
@@ -1328,8 +1330,8 @@ button.map-north:hover {
 .editorial-bento {
   display: grid;
   grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
-  gap: 18px;
-  margin-bottom: 22px;
+  gap: 20px;
+  margin-bottom: 24px;
 }
 .editorial-lead {
   display: grid;
@@ -1719,13 +1721,13 @@ button.map-north:hover {
   overflow: hidden;
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 20px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: linear-gradient(135deg, #212c26 0%, #151d18 100%);
   color: #fcfaf4;
   border-radius: 28px;
-  padding: 26px 30px;
-  margin: 0 0 36px;
+  padding: 30px 34px;
+  margin: 0 0 18px;
   box-shadow: 0 20px 48px rgba(22, 28, 24, 0.16);
 }
 .help-symbol {
@@ -1816,7 +1818,7 @@ button.map-north:hover {
 
 @media (max-width: 900px) {
   .home-hero-frame {
-    padding: 8px 14px 0;
+    padding: 8px 24px 0;
   }
   .explorer {
     height: auto;
@@ -2000,6 +2002,12 @@ button.map-north:hover {
   }
   .help-band a {
     margin-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-hero-frame {
+    padding: 6px 16px 0;
   }
 }
 
