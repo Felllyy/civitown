@@ -292,7 +292,3 @@ Ringkasan suite Playwright di direktori `tests/`:
 - `tests/auth-rbac.spec.ts` — Portal autentikasi terpusat, penolakan spoofing instansi, persistensi peran lintas navigasi & refresh, isolasi RBAC/IBAC, dan Super Admin.
 - `tests/platform.spec.ts` — Siklus lengkap pendaftaran UMKM, pengajuan izin, revisi berkas, penerusan lintas instansi, penerbitan dokumen, dan pembaruan badge 3D.
 - `tests/assistance.spec.ts` — Konsultasi pendampingan privat antara warga dan petugas beserta riwayat percakapan.
-
----
-
-*Dokumentasi riwayat pengembangan lebih rinci tersedia pada [PROGRESS.md](PROGRESS.md).*
